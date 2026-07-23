@@ -1,0 +1,42 @@
+# Shrink2Post
+
+Right-click. Shrink. Paste.
+
+Shrink2Post is a small Windows utility for making videos ready to post. It processes videos locally and copies the resulting file to the clipboard; it never uploads anything.
+
+## First prototype
+
+- Discord preset targeting a file size below 10 MB
+- Square 1:1 output with a blurred background
+- Vertical 9:16 output with a blurred background
+- Windows Explorer right-click integration
+- Local processing through FFmpeg
+
+## Requirements
+
+- Windows 10 or later
+- [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0)
+- `ffmpeg.exe` and `ffprobe.exe`
+
+FFmpeg is not committed to this repository. During development, binaries placed in
+the repository's `tools` directory are copied beside the build output automatically.
+
+Shrink2Post looks for FFmpeg in this order:
+
+1. The path in `SHRINK2POST_FFMPEG`
+2. Next to `Shrink2Post.exe`
+3. In a `tools` directory next to the executable
+4. On `PATH`
+
+## Development
+
+```powershell
+dotnet build .\src\Shrink2Post\Shrink2Post.csproj
+dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
+```
+
+Use **Add Explorer menu** in the app to register the right-click command for the current user. Administrator access is not required.
+
+## Status
+
+Early prototype. Presets and output behavior may change.

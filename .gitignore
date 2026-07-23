@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Optional local FFmpeg binaries
+tools/
+
+# Generated videos and encoder logs
+*.shrink2post.mp4
+ffmpeg2pass-*
