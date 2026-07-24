@@ -11,6 +11,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Vertical 9:16 output with a blurred background
 - One-click Windows Explorer action: compress below 10 MB and copy
 - Local processing through FFmpeg
+- About window with supporter credits, donation links, and library notices
 
 ## Requirements
 
@@ -39,6 +40,10 @@ Use **Add Explorer menu** in the app to register the command for the current use
 Right-click a video, choose **Show more options** on Windows 11, then select
 **Shrink2Post — under 10 MB and copy**. Processing starts immediately and the
 resulting file is copied to the clipboard. Administrator access is not required.
+
+The About window displays the same supporter snapshot and ordering used by
+pixtube's `k64_supporters` integration. Refresh `data/supporters.json` from the
+authoritative `k64-supporters` repository before releases.
 
 ## Status
 
