@@ -344,7 +344,12 @@ internal sealed class VideoProcessor
     {
         if (preset.Compatibility is CompatibilityProfile.X)
         {
-            arguments.AddRange(["-fpsmax", "40"]);
+            arguments.AddRange(
+            [
+                "-fpsmax",
+                VideoCompatibility.XMaximumFramesPerSecond.ToString(
+                    CultureInfo.InvariantCulture),
+            ]);
         }
     }
 

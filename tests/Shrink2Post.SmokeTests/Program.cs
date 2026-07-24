@@ -67,11 +67,17 @@ Require(
         CompatibilityProfile.PostSafeMp4),
     "WebM must be converted for every post preset.");
 Require(
-    !VideoCompatibility.IsCompatible(
+    VideoCompatibility.IsCompatible(
         "video.mp4",
         compatibleMp4 with { FramesPerSecond = 60 },
         CompatibilityProfile.X),
-    "X must convert video above 40 fps.");
+    "X must preserve 60 fps video.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 61 },
+        CompatibilityProfile.X),
+    "X must convert video above 60 fps.");
 Require(
     !VideoCompatibility.IsCompatible(
         "video.mp4",

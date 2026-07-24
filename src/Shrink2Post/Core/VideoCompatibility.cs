@@ -2,7 +2,7 @@ namespace Shrink2Post.Core;
 
 internal static class VideoCompatibility
 {
-    private const double XMaximumFramesPerSecond = 40;
+    internal const int XMaximumFramesPerSecond = 60;
     private const long XMaximumBitRate = 25_000_000;
     private const double XMaximumAspectRatio = 2.39;
 
