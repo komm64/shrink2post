@@ -198,6 +198,7 @@ internal sealed class AboutForm : Form
             Padding = new Padding(10, 2, 10, 2),
             Margin = Padding.Empty,
         };
+        closeButton.Click += (_, _) => Close();
         closeButton.Anchor = AnchorStyles.Right;
         row.Controls.Add(closeButton, 0, 0);
 
