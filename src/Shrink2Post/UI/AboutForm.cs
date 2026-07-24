@@ -90,6 +90,7 @@ internal sealed class AboutForm : Form
             Font = new Font(Font.FontFamily, 8.5f),
             Margin = new Padding(0, 8, 0, 16),
         });
+        content.Controls.Add(BuildDonateButtons());
 
         content.Controls.Add(new Panel
         {
@@ -164,10 +165,6 @@ internal sealed class AboutForm : Form
                 https://github.com/microsoft/CsWinRT
                 Licensed under the MIT License.
 
-                k64-supporters
-                Patreon and Ko-fi supporter data pipeline by komm64.
-                The bundled supporter list follows the same data and ordering used by pixtube.
-
                 Shrink2Post has no third-party NuGet runtime dependencies.
                 """,
         };
@@ -188,22 +185,10 @@ internal sealed class AboutForm : Form
         {
             Dock = DockStyle.Bottom,
             AutoSize = true,
-            ColumnCount = 2,
+            ColumnCount = 1,
             Margin = Padding.Empty,
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-
-        var donateButtons = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Margin = Padding.Empty,
-        };
-        donateButtons.Controls.Add(CreateLinkButton("Donate on Ko-fi", KofiUrl));
-        donateButtons.Controls.Add(CreateLinkButton("GitHub Sponsors", GitHubSponsorsUrl));
-        row.Controls.Add(donateButtons, 0, 0);
 
         var closeButton = new Button
         {
@@ -213,11 +198,27 @@ internal sealed class AboutForm : Form
             Padding = new Padding(10, 2, 10, 2),
             Margin = Padding.Empty,
         };
-        row.Controls.Add(closeButton, 1, 0);
+        closeButton.Anchor = AnchorStyles.Right;
+        row.Controls.Add(closeButton, 0, 0);
 
         AcceptButton = closeButton;
         CancelButton = closeButton;
         return row;
+    }
+
+    private Control BuildDonateButtons()
+    {
+        var buttons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Anchor = AnchorStyles.None,
+            Margin = new Padding(0, 0, 0, 16),
+        };
+        buttons.Controls.Add(CreateLinkButton("Donate on Ko-fi", KofiUrl));
+        buttons.Controls.Add(CreateLinkButton("GitHub Sponsors", GitHubSponsorsUrl));
+        return buttons;
     }
 
     private Control BuildSupporterList(IReadOnlyList<string> names)
