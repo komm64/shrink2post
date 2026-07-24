@@ -6,8 +6,9 @@ internal sealed class VideoProcessor
 {
     private const int AudioBitrateKbps = 96;
     private const int MinimumVideoBitrateKbps = 120;
-    private const double TargetHeadroom = 0.94;
+    private const double TargetHeadroom = 0.88;
     private const double MaximumDurationSeconds = 10 * 60;
+    private VideoEncoderPlan? _encoder;
 
     public event Action<string>? StatusChanged;
 
@@ -31,6 +32,10 @@ internal sealed class VideoProcessor
             cancellationToken);
         EnsureDurationIsAllowed(durationSeconds);
 
+        StatusChanged?.Invoke("Choosing the fastest available encoder…");
+        VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
+                tools.FfmpegPath,
+                cancellationToken);
         string outputPath = OutputPathBuilder.Create(inputPath, preset.OutputSuffix);
 
         try
@@ -44,15 +49,18 @@ internal sealed class VideoProcessor
                     preset,
                     targetBytes,
                     durationSeconds,
+                    encoder,
                     cancellationToken);
             }
             else
             {
+                StatusChanged?.Invoke($"Formatting with {encoder.DisplayName}…");
                 await EncodeQualityAsync(
                     tools.FfmpegPath,
                     inputPath,
                     outputPath,
                     preset,
+                    encoder,
                     cancellationToken);
             }
 
@@ -72,17 +80,19 @@ internal sealed class VideoProcessor
         VideoPreset preset,
         long targetBytes,
         double durationSeconds,
+        VideoEncoderPlan encoder,
         CancellationToken cancellationToken)
     {
         int videoBitrateKbps = CalculateVideoBitrate(targetBytes, durationSeconds);
 
-        StatusChanged?.Invoke("Compressing to under 10 MB — pass 1 of 2…");
-        await EncodeTwoPassAsync(
+        StatusChanged?.Invoke($"Compressing with {encoder.DisplayName}…");
+        await EncodeToBitrateAsync(
             ffmpegPath,
             inputPath,
             outputPath,
             preset,
             videoBitrateKbps,
+            encoder,
             cancellationToken);
 
         long resultBytes = new FileInfo(outputPath).Length;
@@ -101,12 +111,13 @@ internal sealed class VideoProcessor
 
         TryDelete(outputPath);
         StatusChanged?.Invoke("Fine-tuning the file size…");
-        await EncodeTwoPassAsync(
+        await EncodeToBitrateAsync(
             ffmpegPath,
             inputPath,
             outputPath,
             preset,
             retryBitrate,
+            encoder,
             cancellationToken);
 
         if (new FileInfo(outputPath).Length > targetBytes)
@@ -176,85 +187,48 @@ internal sealed class VideoProcessor
         return Math.Min(videoBitrateKbps, 20_000);
     }
 
-    private async Task EncodeTwoPassAsync(
+    private static async Task EncodeToBitrateAsync(
         string ffmpegPath,
         string inputPath,
         string outputPath,
         VideoPreset preset,
         int videoBitrateKbps,
+        VideoEncoderPlan encoder,
         CancellationToken cancellationToken)
     {
-        string passDirectory = Path.Combine(
-            Path.GetTempPath(),
-            "Shrink2Post",
-            Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(passDirectory);
-        string passLog = Path.Combine(passDirectory, "pass");
+        var arguments = CommonInputArguments(inputPath);
+        AddVideoMappingAndFilter(
+            arguments,
+            preset,
+            TargetDimensions(videoBitrateKbps));
+        arguments.AddRange(["-map", "0:a?"]);
+        encoder.AddBitrateArguments(arguments, videoBitrateKbps);
+        arguments.AddRange(
+        [
+            "-c:a", "aac",
+            "-b:a", $"{AudioBitrateKbps}k",
+            "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart",
+            outputPath,
+        ]);
 
-        try
-        {
-            var firstPass = CommonInputArguments(inputPath);
-            AddVideoMappingAndFilter(firstPass, preset);
-            firstPass.AddRange(
-            [
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-b:v", $"{videoBitrateKbps}k",
-                "-pass", "1",
-                "-passlogfile", passLog,
-                "-an",
-                "-f", "null",
-                "NUL",
-            ]);
-
-            await ProcessRunner.RunAsync(ffmpegPath, firstPass, cancellationToken);
-
-            StatusChanged?.Invoke("Compressing to under 10 MB — pass 2 of 2…");
-            var secondPass = CommonInputArguments(inputPath);
-            AddVideoMappingAndFilter(secondPass, preset);
-            secondPass.AddRange(
-            [
-                "-map", "0:a?",
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-b:v", $"{videoBitrateKbps}k",
-                "-pass", "2",
-                "-passlogfile", passLog,
-                "-c:a", "aac",
-                "-b:a", $"{AudioBitrateKbps}k",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                outputPath,
-            ]);
-
-            await ProcessRunner.RunAsync(ffmpegPath, secondPass, cancellationToken);
-        }
-        finally
-        {
-            if (Directory.Exists(passDirectory))
-            {
-                TryDeleteDirectory(passDirectory);
-            }
-        }
+        await ProcessRunner.RunAsync(ffmpegPath, arguments, cancellationToken);
     }
 
-    private async Task EncodeQualityAsync(
+    private static async Task EncodeQualityAsync(
         string ffmpegPath,
         string inputPath,
         string outputPath,
         VideoPreset preset,
+        VideoEncoderPlan encoder,
         CancellationToken cancellationToken)
     {
-        StatusChanged?.Invoke("Formatting video…");
-
         var arguments = CommonInputArguments(inputPath);
-        AddVideoMappingAndFilter(arguments, preset);
+        AddVideoMappingAndFilter(arguments, preset, null);
+        arguments.AddRange(["-map", "0:a?"]);
+        encoder.AddQualityArguments(arguments);
         arguments.AddRange(
         [
-            "-map", "0:a?",
-            "-c:v", "libx264",
-            "-preset", "medium",
-            "-crf", "23",
             "-c:a", "aac",
             "-b:a", "128k",
             "-pix_fmt", "yuv420p",
@@ -273,15 +247,28 @@ internal sealed class VideoProcessor
         "-i", inputPath,
     ];
 
-    private static void AddVideoMappingAndFilter(List<string> arguments, VideoPreset preset)
+    private static (int Width, int Height)? TargetDimensions(int videoBitrateKbps) =>
+        videoBitrateKbps switch
+        {
+            < 350 => (640, 360),
+            < 700 => (854, 480),
+            < 1_400 => (1280, 720),
+            _ => (1920, 1080),
+        };
+
+    private static void AddVideoMappingAndFilter(
+        List<string> arguments,
+        VideoPreset preset,
+        (int Width, int Height)? targetDimensions)
     {
         if (preset.Canvas is CanvasMode.Original)
         {
+            (int maxWidth, int maxHeight) = targetDimensions ?? (1920, 1080);
             arguments.AddRange(
             [
                 "-map", "0:v:0",
                 "-vf",
-                "scale=w='min(iw,1920)':h='min(ih,1080)':" +
+                $"scale=w='min(iw,{maxWidth})':h='min(ih,{maxHeight})':" +
                 "force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
             ]);
             return;
@@ -326,19 +313,4 @@ internal sealed class VideoProcessor
         }
     }
 
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            Directory.Delete(path, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Temporary encoder logs can be cleaned up by the OS.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Temporary encoder logs can be cleaned up by the OS.
-        }
-    }
 }
