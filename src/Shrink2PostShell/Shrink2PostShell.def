@@ -1,0 +1,4 @@
+LIBRARY Shrink2PostShell
+EXPORTS
+    DllCanUnloadNow PRIVATE
+    DllGetClassObject PRIVATE

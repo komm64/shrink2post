@@ -322,7 +322,7 @@ public:
             return E_POINTER;
         }
 
-        *commandName = GUID_NULL;
+        *commandName = GUID{};
         return S_OK;
     }
 
@@ -651,7 +651,7 @@ BOOL APIENTRY DllMain(
     return TRUE;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(
+STDAPI DllGetClassObject(
     REFCLSID classId,
     REFIID interfaceId,
     void** object)
@@ -678,7 +678,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(
     return result;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllCanUnloadNow()
+STDAPI DllCanUnloadNow()
 {
     return objectCount == 0 ? S_OK : S_FALSE;
 }

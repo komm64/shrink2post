@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(Shrink2PostShell LANGUAGES CXX)
 
 add_library(Shrink2PostShell SHARED
+    Shrink2PostShell.def
     Shrink2PostShell.cpp
 )
 
