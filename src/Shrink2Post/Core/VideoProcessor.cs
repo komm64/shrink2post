@@ -4,7 +4,8 @@ namespace Shrink2Post.Core;
 
 internal sealed class VideoProcessor
 {
-    private const int AudioBitrateKbps = 96;
+    private const int CompactAudioBitrateKbps = 96;
+    private const int StandardAudioBitrateKbps = 128;
     private const int MinimumVideoBitrateKbps = 120;
     private const double TargetHeadroom = 0.88;
     private const double MaximumDurationSeconds = 10 * 60;
@@ -123,7 +124,11 @@ internal sealed class VideoProcessor
         string status,
         CancellationToken cancellationToken)
     {
-        int videoBitrateKbps = CalculateVideoBitrate(targetBytes, durationSeconds);
+        int audioBitrateKbps = AudioBitrateKbpsFor(preset);
+        int videoBitrateKbps = CalculateVideoBitrate(
+            targetBytes,
+            durationSeconds,
+            audioBitrateKbps);
 
         StatusChanged?.Invoke($"{status.TrimEnd('…')} with {encoder.DisplayName}…");
         await EncodeToBitrateAsync(
@@ -132,6 +137,7 @@ internal sealed class VideoProcessor
             outputPath,
             preset,
             videoBitrateKbps,
+            audioBitrateKbps,
             encoder,
             cancellationToken);
 
@@ -158,6 +164,7 @@ internal sealed class VideoProcessor
             outputPath,
             preset,
             retryBitrate,
+            audioBitrateKbps,
             encoder,
             cancellationToken);
 
@@ -207,11 +214,15 @@ internal sealed class VideoProcessor
             ? duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
             : duration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
 
-    private static int CalculateVideoBitrate(long targetBytes, double durationSeconds)
+    private static int CalculateVideoBitrate(
+        long targetBytes,
+        double durationSeconds,
+        int audioBitrateKbps)
     {
         double totalBitrateKbps =
             targetBytes * 8d * TargetHeadroom / durationSeconds / 1000d;
-        int videoBitrateKbps = (int)Math.Floor(totalBitrateKbps - AudioBitrateKbps);
+        int videoBitrateKbps = (int)Math.Floor(
+            totalBitrateKbps - audioBitrateKbps);
 
         if (videoBitrateKbps < MinimumVideoBitrateKbps)
         {
@@ -229,6 +240,7 @@ internal sealed class VideoProcessor
         string outputPath,
         VideoPreset preset,
         int videoBitrateKbps,
+        int audioBitrateKbps,
         VideoEncoderPlan encoder,
         CancellationToken cancellationToken)
     {
@@ -243,7 +255,9 @@ internal sealed class VideoProcessor
         arguments.AddRange(
         [
             "-c:a", "aac",
-            "-b:a", $"{AudioBitrateKbps}k",
+            "-profile:a", "aac_low",
+            "-ac", "2",
+            "-b:a", $"{audioBitrateKbps}k",
             "-pix_fmt", "yuv420p",
             "-movflags", "+faststart",
             outputPath,
@@ -268,7 +282,9 @@ internal sealed class VideoProcessor
         arguments.AddRange(
         [
             "-c:a", "aac",
-            "-b:a", "128k",
+            "-profile:a", "aac_low",
+            "-ac", "2",
+            "-b:a", $"{StandardAudioBitrateKbps}k",
             "-pix_fmt", "yuv420p",
             "-movflags", "+faststart",
             outputPath,
@@ -276,6 +292,11 @@ internal sealed class VideoProcessor
 
         await ProcessRunner.RunAsync(ffmpegPath, arguments, cancellationToken);
     }
+
+    private static int AudioBitrateKbpsFor(VideoPreset preset) =>
+        preset.Compatibility is CompatibilityProfile.X
+            ? StandardAudioBitrateKbps
+            : CompactAudioBitrateKbps;
 
     private static List<string> CommonInputArguments(string inputPath) =>
     [
@@ -306,7 +327,10 @@ internal sealed class VideoProcessor
             [
                 "-map", "0:v:0",
                 "-vf",
-                $"scale=w='min(iw,{maxWidth})':h='min(ih,{maxHeight})':" +
+                (preset.Compatibility is CompatibilityProfile.X
+                    ? "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
+                    : string.Empty)
+                + $"scale=w='min(iw,{maxWidth})':h='min(ih,{maxHeight})':" +
                 "force_original_aspect_ratio=decrease:force_divisible_by=2,"
                 + "setsar=1"
                 + (preset.Compatibility is CompatibilityProfile.X
@@ -342,13 +366,13 @@ internal sealed class VideoProcessor
         List<string> arguments,
         VideoPreset preset)
     {
-        if (preset.Compatibility is CompatibilityProfile.X)
+        if (VideoCompatibility.MaximumFramesPerSecond(
+                preset.Compatibility) is int maximumFramesPerSecond)
         {
             arguments.AddRange(
             [
                 "-fpsmax",
-                VideoCompatibility.XMaximumFramesPerSecond.ToString(
-                    CultureInfo.InvariantCulture),
+                maximumFramesPerSecond.ToString(CultureInfo.InvariantCulture),
             ]);
         }
     }

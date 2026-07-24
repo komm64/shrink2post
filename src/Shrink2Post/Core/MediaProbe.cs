@@ -3,17 +3,24 @@ using System.Text.Json;
 
 namespace Shrink2Post.Core;
 
+internal sealed record AudioStreamInfo(
+    string Codec,
+    string Profile,
+    int Channels);
+
 internal sealed record MediaInfo(
     double DurationSeconds,
     string FormatName,
     int VideoStreamCount,
     string VideoCodec,
+    string VideoProfile,
     string PixelFormat,
+    string FieldOrder,
     int Width,
     int Height,
     double FramesPerSecond,
     long? BitRate,
-    IReadOnlyList<string> AudioCodecs);
+    IReadOnlyList<AudioStreamInfo> AudioStreams);
 
 internal static class MediaProbe
 {
@@ -28,8 +35,8 @@ internal static class MediaProbe
                 "-v", "error",
                 "-show_entries",
                 "format=duration,format_name,bit_rate:"
-                    + "stream=codec_type,codec_name,pix_fmt,width,height,"
-                    + "avg_frame_rate,r_frame_rate,bit_rate",
+                    + "stream=codec_type,codec_name,profile,pix_fmt,field_order,"
+                    + "width,height,avg_frame_rate,r_frame_rate,bit_rate,channels",
                 "-of", "json",
                 inputPath,
             ],
@@ -47,7 +54,7 @@ internal static class MediaProbe
 
         JsonElement? firstVideo = null;
         int videoStreamCount = 0;
-        var audioCodecs = new List<string>();
+        var audioStreams = new List<AudioStreamInfo>();
         if (root.TryGetProperty("streams", out JsonElement streams))
         {
             foreach (JsonElement stream in streams.EnumerateArray())
@@ -60,7 +67,11 @@ internal static class MediaProbe
                 }
                 else if (codecType.Equals("audio", StringComparison.OrdinalIgnoreCase))
                 {
-                    audioCodecs.Add(ReadString(stream, "codec_name"));
+                    audioStreams.Add(
+                        new AudioStreamInfo(
+                            ReadString(stream, "codec_name"),
+                            ReadString(stream, "profile"),
+                            ReadInt(stream, "channels")));
                 }
             }
         }
@@ -84,12 +95,14 @@ internal static class MediaProbe
             ReadString(format, "format_name"),
             videoStreamCount,
             ReadString(video, "codec_name"),
+            ReadString(video, "profile"),
             ReadString(video, "pix_fmt"),
+            ReadString(video, "field_order"),
             ReadInt(video, "width"),
             ReadInt(video, "height"),
             framesPerSecond,
             bitRate,
-            audioCodecs);
+            audioStreams);
     }
 
     private static string ReadString(JsonElement element, string propertyName) =>

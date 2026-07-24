@@ -11,6 +11,7 @@ internal enum CompatibilityProfile
 {
     PostSafeMp4,
     X,
+    Bluesky,
 }
 
 internal sealed record VideoPreset(
@@ -64,7 +65,7 @@ internal sealed record VideoPreset(
                 "Up to 300 MB and 3:00, in a broadly compatible MP4 format.",
                 "bluesky",
                 CanvasMode.Original,
-                CompatibilityProfile.PostSafeMp4,
+                CompatibilityProfile.Bluesky,
                 300_000_000,
                 180),
             new(
@@ -80,7 +81,8 @@ internal sealed record VideoPreset(
                 "Creates a post-ready 1080 × 1920 MP4 without cropping the main video.",
                 "shorts",
                 CanvasMode.VerticalBlur,
-                CompatibilityProfile.PostSafeMp4),
+                CompatibilityProfile.PostSafeMp4,
+                MaximumDurationSeconds: 180),
         ];
     }
 

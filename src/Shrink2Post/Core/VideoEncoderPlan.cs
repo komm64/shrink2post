@@ -57,6 +57,8 @@ internal sealed record VideoEncoderPlan(
 
         arguments.AddRange(
         [
+            "-profile:v", "high",
+            "-flags", "+cgop",
             "-b:v", $"{bitrateKbps}k",
             "-maxrate", $"{maximumBitrateKbps}k",
             "-bufsize", $"{bufferSizeKbps}k",
@@ -109,6 +111,12 @@ internal sealed record VideoEncoderPlan(
                 ]);
                 break;
         }
+
+        arguments.AddRange(
+        [
+            "-profile:v", "high",
+            "-flags", "+cgop",
+        ]);
     }
 }
 

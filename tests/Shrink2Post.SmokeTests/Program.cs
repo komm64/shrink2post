@@ -4,6 +4,7 @@ VideoPreset discord = GetPreset("discord-10mb", hasXPremium: false);
 VideoPreset x = GetPreset(VideoPreset.XId, hasXPremium: false);
 VideoPreset premiumX = GetPreset(VideoPreset.XId, hasXPremium: true);
 VideoPreset bluesky = GetPreset("bluesky-300mb", hasXPremium: false);
+VideoPreset shorts = GetPreset("vertical-blur", hasXPremium: false);
 
 Require(discord.TargetBytes == 10_000_000, "Discord limit must be 10 MB.");
 Require(x.TargetBytes == 512_000_000, "X limit must be 512 MB.");
@@ -19,6 +20,9 @@ Require(
     bluesky.MaximumDurationSeconds == 180,
     "Bluesky duration must be 180 seconds.");
 Require(
+    shorts.MaximumDurationSeconds == 180,
+    "YouTube Shorts duration must be 180 seconds.");
+Require(
     VideoPreset.ExplorerPresets(hasXPremium: false).Any(preset => preset.Id == VideoPreset.XId),
     "X must appear for non-Premium users.");
 Require(
@@ -26,6 +30,7 @@ Require(
     "X must remain available for Premium format conversion.");
 VideoProcessor.EnsureDurationIsAllowed(140, x);
 VideoProcessor.EnsureDurationIsAllowed(180, bluesky);
+VideoProcessor.EnsureDurationIsAllowed(180, shorts);
 VideoProcessor.EnsureDurationIsAllowed(600, premiumX);
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(141, x),
@@ -33,6 +38,9 @@ RequireThrows(
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(181, bluesky),
     "Bluesky must reject videos over 180 seconds.");
+RequireThrows(
+    () => VideoProcessor.EnsureDurationIsAllowed(181, shorts),
+    "YouTube Shorts must reject videos over 180 seconds.");
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(601, premiumX),
     "The ten-minute safety limit must still apply to X Premium.");
@@ -42,12 +50,14 @@ var compatibleMp4 = new MediaInfo(
     "mov,mp4,m4a,3gp,3g2,mj2",
     1,
     "h264",
+    "High",
     "yuv420p",
+    "progressive",
     1920,
     1080,
     30,
     8_000_000,
-    ["aac"]);
+    [new AudioStreamInfo("aac", "LC", 2)]);
 Require(
     VideoCompatibility.IsCompatible(
         "video.mp4",
@@ -79,6 +89,18 @@ Require(
         CompatibilityProfile.X),
     "X must convert video above 60 fps.");
 Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 30 },
+        CompatibilityProfile.Bluesky),
+    "Bluesky must preserve 30 fps video.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 31 },
+        CompatibilityProfile.Bluesky),
+    "Bluesky must convert video above 30 fps.");
+Require(
     !VideoCompatibility.IsCompatible(
         "video.mp4",
         compatibleMp4 with { VideoCodec = "hevc" },
@@ -87,9 +109,31 @@ Require(
 Require(
     !VideoCompatibility.IsCompatible(
         "video.mp4",
-        compatibleMp4 with { AudioCodecs = ["aac", "aac"] },
+        compatibleMp4 with
+        {
+            AudioStreams =
+            [
+                new AudioStreamInfo("aac", "LC", 2),
+                new AudioStreamInfo("aac", "LC", 2),
+            ],
+        },
         CompatibilityProfile.PostSafeMp4),
     "Multiple audio tracks must be converted to one.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { VideoProfile = "Main" },
+        CompatibilityProfile.X),
+    "X must convert video that is not H.264 High Profile.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with
+        {
+            AudioStreams = [new AudioStreamInfo("aac", "HE-AAC", 2)],
+        },
+        CompatibilityProfile.PostSafeMp4),
+    "HE-AAC audio must be converted to AAC-LC.");
 
 Console.WriteLine("Shrink2Post smoke tests passed.");
 
