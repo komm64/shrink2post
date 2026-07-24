@@ -34,23 +34,29 @@ internal static class Program
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             ShellIntegration.Install(Application.ExecutablePath);
-            MessageBox.Show(
-                "Shrink2Post was added to the Explorer video context menu. "
-                + "On Windows 11 it appears in the primary menu.",
-                "Shrink2Post",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            if (!args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(
+                    "Shrink2Post was added to the Explorer video context menu. "
+                    + "On Windows 11 it appears in the primary menu.",
+                    "Shrink2Post",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
             return;
         }
 
         if (args.Contains("--uninstall-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             ShellIntegration.Uninstall();
-            MessageBox.Show(
-                "Shrink2Post was removed from the Explorer context menu.",
-                "Shrink2Post",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            if (!args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(
+                    "Shrink2Post was removed from the Explorer context menu.",
+                    "Shrink2Post",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
             return;
         }
 
