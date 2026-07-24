@@ -11,6 +11,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Vertical 9:16 output with a blurred background
 - One-click Windows Explorer action: compress below 10 MB and copy
 - Local processing through FFmpeg
+- A 10-minute input limit checked before encoding
 - About window with supporter credits, donation links, and library notices
 
 ## Requirements

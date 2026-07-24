@@ -7,6 +7,7 @@ internal sealed class VideoProcessor
     private const int AudioBitrateKbps = 96;
     private const int MinimumVideoBitrateKbps = 120;
     private const double TargetHeadroom = 0.94;
+    private const double MaximumDurationSeconds = 10 * 60;
 
     public event Action<string>? StatusChanged;
 
@@ -23,6 +24,13 @@ internal sealed class VideoProcessor
         }
 
         FfmpegTools tools = FfmpegLocator.Find();
+        StatusChanged?.Invoke("Reading video information…");
+        double durationSeconds = await ProbeDurationAsync(
+            tools.FfprobePath,
+            inputPath,
+            cancellationToken);
+        EnsureDurationIsAllowed(durationSeconds);
+
         string outputPath = OutputPathBuilder.Create(inputPath, preset.OutputSuffix);
 
         try
@@ -30,11 +38,12 @@ internal sealed class VideoProcessor
             if (preset.TargetBytes is long targetBytes)
             {
                 await EncodeToTargetAsync(
-                    tools,
+                    tools.FfmpegPath,
                     inputPath,
                     outputPath,
                     preset,
                     targetBytes,
+                    durationSeconds,
                     cancellationToken);
             }
             else
@@ -57,23 +66,19 @@ internal sealed class VideoProcessor
     }
 
     private async Task EncodeToTargetAsync(
-        FfmpegTools tools,
+        string ffmpegPath,
         string inputPath,
         string outputPath,
         VideoPreset preset,
         long targetBytes,
+        double durationSeconds,
         CancellationToken cancellationToken)
     {
-        StatusChanged?.Invoke("Reading video information…");
-        double durationSeconds = await ProbeDurationAsync(
-            tools.FfprobePath,
-            inputPath,
-            cancellationToken);
         int videoBitrateKbps = CalculateVideoBitrate(targetBytes, durationSeconds);
 
         StatusChanged?.Invoke("Compressing to under 10 MB — pass 1 of 2…");
         await EncodeTwoPassAsync(
-            tools.FfmpegPath,
+            ffmpegPath,
             inputPath,
             outputPath,
             preset,
@@ -97,7 +102,7 @@ internal sealed class VideoProcessor
         TryDelete(outputPath);
         StatusChanged?.Invoke("Fine-tuning the file size…");
         await EncodeTwoPassAsync(
-            tools.FfmpegPath,
+            ffmpegPath,
             inputPath,
             outputPath,
             preset,
@@ -137,6 +142,23 @@ internal sealed class VideoProcessor
         }
 
         return durationSeconds;
+    }
+
+    private static void EnsureDurationIsAllowed(double durationSeconds)
+    {
+        if (durationSeconds <= MaximumDurationSeconds)
+        {
+            return;
+        }
+
+        TimeSpan roundedDuration = TimeSpan.FromSeconds(Math.Ceiling(durationSeconds));
+        string formattedDuration = roundedDuration.TotalHours >= 1
+            ? roundedDuration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : roundedDuration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+
+        throw new InvalidOperationException(
+            $"This video is {formattedDuration} long. Shrink2Post's safety limit is 10:00. " +
+            "Trim it into shorter clips and try again.");
     }
 
     private static int CalculateVideoBitrate(long targetBytes, double durationSeconds)
