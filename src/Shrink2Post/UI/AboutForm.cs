@@ -7,7 +7,7 @@ internal sealed class AboutForm : Form
 {
     private const string RepositoryUrl = "https://github.com/komm64/shrink2post";
     private const string KofiUrl = "https://ko-fi.com/komm64";
-    private const string PatreonUrl = "https://www.patreon.com/komm64";
+    private const string GitHubSponsorsUrl = "https://github.com/sponsors/komm64";
     private readonly SupporterData _supporters;
 
     public AboutForm() : this(SupporterCatalog.Load())
@@ -203,7 +203,7 @@ internal sealed class AboutForm : Form
             Margin = Padding.Empty,
         };
         donateButtons.Controls.Add(CreateLinkButton("Donate on Ko-fi", KofiUrl));
-        donateButtons.Controls.Add(CreateLinkButton("Support on Patreon", PatreonUrl));
+        donateButtons.Controls.Add(CreateLinkButton("GitHub Sponsors", GitHubSponsorsUrl));
         row.Controls.Add(donateButtons, 0, 0);
 
         var closeButton = new Button
