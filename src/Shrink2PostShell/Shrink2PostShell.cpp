@@ -10,6 +10,8 @@
 #include <new>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // This CLSID must match packaging/AppxManifest.xml.
 DEFINE_GUID(
@@ -35,18 +37,12 @@ enum class CommandKind
 {
     Root,
     Discord,
+    X,
+    Bluesky,
     Square,
     Shorts,
     Separator,
-    About,
-};
-
-constexpr std::array<CommandKind, 5> ChildCommands = {
-    CommandKind::Discord,
-    CommandKind::Square,
-    CommandKind::Shorts,
-    CommandKind::Separator,
-    CommandKind::About,
+    Options,
 };
 
 constexpr std::array<std::wstring_view, 7> VideoExtensions = {
@@ -58,6 +54,38 @@ constexpr std::array<std::wstring_view, 7> VideoExtensions = {
     L".m4v",
     L".wmv",
 };
+
+bool HasXPremium()
+{
+    DWORD value = 0;
+    DWORD valueSize = sizeof(value);
+    const LSTATUS status = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\komm64\\Shrink2Post",
+        L"XPremium",
+        RRF_RT_REG_DWORD,
+        nullptr,
+        &value,
+        &valueSize);
+    return status == ERROR_SUCCESS && value != 0;
+}
+
+std::vector<CommandKind> BuildChildCommands()
+{
+    std::vector<CommandKind> commands;
+    commands.reserve(7);
+    commands.push_back(CommandKind::Discord);
+    if (!HasXPremium())
+    {
+        commands.push_back(CommandKind::X);
+    }
+    commands.push_back(CommandKind::Bluesky);
+    commands.push_back(CommandKind::Square);
+    commands.push_back(CommandKind::Shorts);
+    commands.push_back(CommandKind::Separator);
+    commands.push_back(CommandKind::Options);
+    return commands;
+}
 
 std::wstring ModuleDirectory()
 {
@@ -265,12 +293,16 @@ public:
             return DuplicateString(L"Shrink2Post", name);
         case CommandKind::Discord:
             return DuplicateString(L"Discord — under 10 MB", name);
+        case CommandKind::X:
+            return DuplicateString(L"X — under 512 MB", name);
+        case CommandKind::Bluesky:
+            return DuplicateString(L"Bluesky — under 300 MB", name);
         case CommandKind::Square:
             return DuplicateString(L"Square — 1:1 blurred background", name);
         case CommandKind::Shorts:
             return DuplicateString(L"Shorts — 9:16 blurred background", name);
-        case CommandKind::About:
-            return DuplicateString(L"About", name);
+        case CommandKind::Options:
+            return DuplicateString(L"Options…", name);
         case CommandKind::Separator:
             if (name != nullptr)
             {
@@ -358,12 +390,16 @@ public:
         {
         case CommandKind::Discord:
             return LaunchPreset(items, L"discord-10mb");
+        case CommandKind::X:
+            return LaunchPreset(items, L"x-512mb");
+        case CommandKind::Bluesky:
+            return LaunchPreset(items, L"bluesky-300mb");
         case CommandKind::Square:
             return LaunchPreset(items, L"square-blur");
         case CommandKind::Shorts:
             return LaunchPreset(items, L"vertical-blur");
-        case CommandKind::About:
-            return LaunchApplication(L"--about");
+        case CommandKind::Options:
+            return LaunchApplication(L"--options");
         case CommandKind::Root:
         case CommandKind::Separator:
             return E_NOTIMPL;
@@ -412,12 +448,16 @@ class ExplorerCommandEnumerator final : public IEnumExplorerCommand
 {
 public:
     ExplorerCommandEnumerator()
+        : commands_(BuildChildCommands())
     {
         ++objectCount;
     }
 
-    explicit ExplorerCommandEnumerator(const size_t index)
-        : index_(index)
+    ExplorerCommandEnumerator(
+        std::vector<CommandKind> commands,
+        const size_t index)
+        : commands_(std::move(commands)),
+          index_(index)
     {
         ++objectCount;
     }
@@ -469,10 +509,10 @@ public:
         }
 
         ULONG count = 0;
-        while (count < requested && index_ < ChildCommands.size())
+        while (count < requested && index_ < commands_.size())
         {
             ExplorerCommand* command = new (std::nothrow)
-                ExplorerCommand(ChildCommands[index_++]);
+                ExplorerCommand(commands_[index_++]);
             if (command == nullptr)
             {
                 for (ULONG releaseIndex = 0; releaseIndex < count; ++releaseIndex)
@@ -498,7 +538,7 @@ public:
 
     HRESULT STDMETHODCALLTYPE Skip(const ULONG count) override
     {
-        const size_t remaining = ChildCommands.size() - index_;
+        const size_t remaining = commands_.size() - index_;
         index_ += (std::min)(
             static_cast<size_t>(count),
             remaining);
@@ -520,7 +560,7 @@ public:
         }
 
         *enumerator = new (std::nothrow)
-            ExplorerCommandEnumerator(index_);
+            ExplorerCommandEnumerator(commands_, index_);
         return *enumerator == nullptr ? E_OUTOFMEMORY : S_OK;
     }
 
@@ -531,6 +571,7 @@ private:
     }
 
     std::atomic<ULONG> referenceCount_ = 1;
+    std::vector<CommandKind> commands_;
     size_t index_ = 0;
 };
 

@@ -9,6 +9,8 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 ## First prototype
 
 - Discord preset targeting a file size below 10 MB
+- X preset targeting 512 MB and 140 seconds for non-Premium accounts
+- Bluesky preset targeting 300 MB and 3 minutes
 - Square 1:1 output with a blurred background
 - Vertical 9:16 output with a blurred background
 - One-click Windows Explorer action: compress below 10 MB and copy
@@ -16,6 +18,8 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
+- Original-file clipboard copy when a video is already below its preset limit
+- Options window that hides the X preset for X Premium users
 - About window with supporter credits, donation links, and library notices
 
 ## Requirements
@@ -46,7 +50,8 @@ Right-click a video, select **Shrink2Post** in the primary Windows 11 context me
 and choose a preset from its submenu. Processing starts immediately and the
 resulting file is copied to the clipboard. A compatible classic submenu remains
 available under **Show more options** and on Windows 10. The submenu also provides
-**About** after a separator. Administrator access is not required.
+**Options…** after a separator; About remains available from Options and the main
+window. Administrator access is not required.
 
 Development builds register the Windows 11 integration as a loose sparse package.
 Public release packages will need the same sparse package signed during release

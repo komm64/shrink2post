@@ -20,6 +20,7 @@ target_compile_options(Shrink2PostShell PRIVATE
     /permissive-
 )
 target_link_libraries(Shrink2PostShell PRIVATE
+    advapi32
     ole32
     shell32
     shlwapi

@@ -16,6 +16,11 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - run: dotnet build .\src\Shrink2Post\Shrink2Post.csproj --configuration Release
+      - name: Run app smoke tests
+        run: >
+          dotnet run
+          --project .\tests\Shrink2Post.SmokeTests\Shrink2Post.SmokeTests.csproj
+          --configuration Release
       - name: Configure native Explorer extension
         run: cmake -S .\src\Shrink2PostShell -B .\build\shell -A x64
       - name: Build native Explorer extension

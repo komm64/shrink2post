@@ -30,16 +30,7 @@ internal static class ShellIntegration
 
     public static bool IsInstalled()
     {
-        using RegistryKey? aboutCommand = Registry.CurrentUser.OpenSubKey(
-            SharedMenuKey + @"\shell\99-about\command");
-        bool classicInstalled = aboutCommand is not null
-            && Associations.All(association =>
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(MenuKey(association));
-            return key?.GetValue("MUIVerb") as string == "Shrink2Post"
-                && key.GetValue("ExtendedSubCommandsKey") as string == SharedMenuName;
-        });
-        return classicInstalled
+        return IsClassicMenuInstalled()
             && (!SupportsModernContextMenu() || IsModernPackageInstalled());
     }
 
@@ -74,6 +65,17 @@ internal static class ShellIntegration
         NotifyShell();
     }
 
+    public static void RefreshClassicMenu(string executablePath)
+    {
+        if (!IsClassicMenuInstalled())
+        {
+            return;
+        }
+
+        InstallClassicMenu(executablePath);
+        NotifyShell();
+    }
+
     private static void InstallClassicMenu(string executablePath)
     {
         Registry.CurrentUser.DeleteSubKeyTree(
@@ -83,7 +85,7 @@ internal static class ShellIntegration
             Registry.CurrentUser.CreateSubKey(SharedMenuKey + @"\shell"))
         {
             AddPresetCommands(shell, executablePath);
-            AddAboutCommand(shell, executablePath);
+            AddOptionsCommand(shell, executablePath);
         }
 
         foreach (string association in Associations)
@@ -102,9 +104,12 @@ internal static class ShellIntegration
 
     private static void AddPresetCommands(RegistryKey shell, string executablePath)
     {
-        for (int index = 0; index < VideoPreset.All.Count; index++)
+        VideoPreset[] presets = VideoPreset
+            .ExplorerPresets(AppSettings.HasXPremium)
+            .ToArray();
+        for (int index = 0; index < presets.Length; index++)
         {
-            VideoPreset preset = VideoPreset.All[index];
+            VideoPreset preset = presets[index];
             using RegistryKey action =
                 shell.CreateSubKey($"{index + 1:D2}-{preset.Id}");
             action.SetValue("MUIVerb", preset.Name);
@@ -116,21 +121,34 @@ internal static class ShellIntegration
         }
     }
 
-    private static void AddAboutCommand(RegistryKey shell, string executablePath)
+    private static void AddOptionsCommand(RegistryKey shell, string executablePath)
     {
-        using RegistryKey about = shell.CreateSubKey("99-about");
-        about.SetValue("MUIVerb", "About");
-        about.SetValue(
+        using RegistryKey options = shell.CreateSubKey("99-options");
+        options.SetValue("MUIVerb", "Options…");
+        options.SetValue(
             "CommandFlags",
             SeparatorBefore,
             RegistryValueKind.DWord);
 
-        using RegistryKey aboutCommand = about.CreateSubKey("command");
-        aboutCommand.SetValue(null, $"\"{executablePath}\" --about");
+        using RegistryKey optionsCommand = options.CreateSubKey("command");
+        optionsCommand.SetValue(null, $"\"{executablePath}\" --options");
     }
 
     private static string MenuKey(string association) =>
         $@"Software\Classes\SystemFileAssociations\{association}\shell\Shrink2Post";
+
+    private static bool IsClassicMenuInstalled()
+    {
+        using RegistryKey? optionsCommand = Registry.CurrentUser.OpenSubKey(
+            SharedMenuKey + @"\shell\99-options\command");
+        return optionsCommand is not null
+            && Associations.All(association =>
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(MenuKey(association));
+            return key?.GetValue("MUIVerb") as string == "Shrink2Post"
+                && key.GetValue("ExtendedSubCommandsKey") as string == SharedMenuName;
+        });
+    }
 
     private static bool SupportsModernContextMenu() =>
         Environment.OSVersion.Version.Build >= 22000;

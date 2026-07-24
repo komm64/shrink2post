@@ -118,6 +118,8 @@ int wmain(int argumentCount, wchar_t** arguments)
     enumerator->Release();
     FreeLibrary(module);
 
-    const bool countOk = Check(commandCount == 5, L"Unexpected subcommand count.");
+    const bool countOk = Check(
+        commandCount == 6 || commandCount == 7,
+        L"Unexpected subcommand count.");
     return titleOk && flagsOk && countOk ? 0 : 1;
 }

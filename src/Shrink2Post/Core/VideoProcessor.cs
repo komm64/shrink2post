@@ -24,13 +24,27 @@ internal sealed class VideoProcessor
             throw new FileNotFoundException("The selected video no longer exists.", inputPath);
         }
 
+        bool alreadyWithinSizeLimit = preset.TargetBytes is long maximumBytes
+            && new FileInfo(inputPath).Length <= maximumBytes;
+        if (alreadyWithinSizeLimit && preset.MaximumDurationSeconds is null)
+        {
+            StatusChanged?.Invoke("Already under the size limit; using the original…");
+            return inputPath;
+        }
+
         FfmpegTools tools = FfmpegLocator.Find();
         StatusChanged?.Invoke("Reading video information…");
         double durationSeconds = await ProbeDurationAsync(
             tools.FfprobePath,
             inputPath,
             cancellationToken);
-        EnsureDurationIsAllowed(durationSeconds);
+        EnsureDurationIsAllowed(durationSeconds, preset);
+
+        if (alreadyWithinSizeLimit)
+        {
+            StatusChanged?.Invoke("Already under the size limit; using the original…");
+            return inputPath;
+        }
 
         StatusChanged?.Invoke("Choosing the fastest available encoder…");
         VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
@@ -106,7 +120,8 @@ internal sealed class VideoProcessor
         if (retryBitrate < MinimumVideoBitrateKbps)
         {
             throw new InvalidOperationException(
-                "This video is too long to fit below 10 MB at the minimum supported bitrate.");
+                $"This video cannot fit below {FormatMegabytes(targetBytes)} "
+                + "at the minimum supported bitrate.");
         }
 
         TryDelete(outputPath);
@@ -123,9 +138,13 @@ internal sealed class VideoProcessor
         if (new FileInfo(outputPath).Length > targetBytes)
         {
             throw new InvalidOperationException(
-                "FFmpeg could not bring this video below 10 MB. Try a shorter source.");
+                $"FFmpeg could not bring this video below {FormatMegabytes(targetBytes)}. "
+                + "Try a shorter source.");
         }
     }
+
+    private static string FormatMegabytes(long bytes) =>
+        $"{bytes / 1_000_000d:0.#} MB";
 
     private static async Task<double> ProbeDurationAsync(
         string ffprobePath,
@@ -155,22 +174,39 @@ internal sealed class VideoProcessor
         return durationSeconds;
     }
 
-    private static void EnsureDurationIsAllowed(double durationSeconds)
+    internal static void EnsureDurationIsAllowed(
+        double durationSeconds,
+        VideoPreset preset)
     {
-        if (durationSeconds <= MaximumDurationSeconds)
+        double maximumSeconds = Math.Min(
+            MaximumDurationSeconds,
+            preset.MaximumDurationSeconds ?? MaximumDurationSeconds);
+        if (durationSeconds <= maximumSeconds)
         {
             return;
         }
 
         TimeSpan roundedDuration = TimeSpan.FromSeconds(Math.Ceiling(durationSeconds));
-        string formattedDuration = roundedDuration.TotalHours >= 1
-            ? roundedDuration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-            : roundedDuration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+        string formattedDuration = FormatDuration(roundedDuration);
+
+        if (preset.MaximumDurationSeconds is double platformMaximum)
+        {
+            string formattedMaximum = FormatDuration(
+                TimeSpan.FromSeconds(platformMaximum));
+            throw new InvalidOperationException(
+                $"{preset.Name} accepts videos up to {formattedMaximum}. "
+                + $"This video is {formattedDuration}. Trim it and try again.");
+        }
 
         throw new InvalidOperationException(
             $"This video is {formattedDuration} long. Shrink2Post's safety limit is 10:00. " +
             "Trim it into shorter clips and try again.");
     }
+
+    private static string FormatDuration(TimeSpan duration) =>
+        duration.TotalHours >= 1
+            ? duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : duration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
 
     private static int CalculateVideoBitrate(long targetBytes, double durationSeconds)
     {
@@ -181,7 +217,8 @@ internal sealed class VideoProcessor
         if (videoBitrateKbps < MinimumVideoBitrateKbps)
         {
             throw new InvalidOperationException(
-                "This video is too long to fit below 10 MB at the minimum supported bitrate.");
+                "This video cannot fit below the selected size limit "
+                + "at the minimum supported bitrate.");
         }
 
         return Math.Min(videoBitrateKbps, 20_000);

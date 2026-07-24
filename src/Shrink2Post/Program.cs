@@ -31,6 +31,12 @@ internal static class Program
             return;
         }
 
+        if (args.Contains("--options", StringComparer.OrdinalIgnoreCase))
+        {
+            Application.Run(new OptionsForm());
+            return;
+        }
+
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             RunContextMenuAction(
