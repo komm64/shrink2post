@@ -77,7 +77,7 @@ internal sealed class AboutForm : Form
             Anchor = AnchorStyles.None,
             Margin = new Padding(0, 4, 0, 12),
         });
-        content.Controls.Add(BuildSupporterGrid(_supporters.Names));
+        content.Controls.Add(BuildSupporterLine(_supporters.Names));
 
         string updatedText = _supporters.GeneratedAt is DateTimeOffset generatedAt
             ? $"Supporter list updated {generatedAt:yyyy-MM-dd}"
@@ -221,7 +221,7 @@ internal sealed class AboutForm : Form
         return row;
     }
 
-    private Control BuildSupporterGrid(IReadOnlyList<string> names)
+    private Control BuildSupporterLine(IReadOnlyList<string> names)
     {
         if (names.Count == 0)
         {
@@ -234,35 +234,21 @@ internal sealed class AboutForm : Form
             };
         }
 
-        const int columnCount = 3;
-        int rowCount = (int)Math.Ceiling(names.Count / (double)columnCount);
-        var grid = new TableLayoutPanel
+        var viewport = new Panel
         {
             Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = columnCount,
-            RowCount = rowCount,
+            Height = 42,
+            AutoScroll = true,
             Margin = Padding.Empty,
         };
-
-        for (int column = 0; column < columnCount; column++)
+        viewport.Controls.Add(new Label
         {
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columnCount));
-        }
+            Text = string.Join(", ", names),
+            AutoSize = true,
+            Location = new Point(0, 4),
+        });
 
-        for (int index = 0; index < names.Count; index++)
-        {
-            grid.Controls.Add(new Label
-            {
-                Text = names[index],
-                AutoSize = true,
-                Anchor = AnchorStyles.None,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Margin = new Padding(6, 4, 6, 4),
-            }, index % columnCount, index / columnCount);
-        }
-
-        return grid;
+        return viewport;
     }
 
     private Label SectionTitle(string text) =>
