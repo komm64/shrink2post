@@ -9,7 +9,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Discord preset targeting a file size below 10 MB
 - Square 1:1 output with a blurred background
 - Vertical 9:16 output with a blurred background
-- Windows Explorer right-click integration
+- One-click Windows Explorer action: compress below 10 MB and copy
 - Local processing through FFmpeg
 
 ## Requirements
@@ -35,7 +35,10 @@ dotnet build .\src\Shrink2Post\Shrink2Post.csproj
 dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 ```
 
-Use **Add Explorer menu** in the app to register the right-click command for the current user. Administrator access is not required.
+Use **Add Explorer menu** in the app to register the command for the current user.
+Right-click a video, choose **Show more options** on Windows 11, then select
+**Shrink2Post — under 10 MB and copy**. Processing starts immediately and the
+resulting file is copied to the clipboard. Administrator access is not required.
 
 ## Status
 

@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using Shrink2Post.Core;
 using Shrink2Post.Shell;
 
@@ -120,9 +119,10 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Bottom,
             AutoSize = true,
-            ColumnCount = 2,
+            ColumnCount = 3,
             Margin = Padding.Empty,
         };
+        actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -131,13 +131,26 @@ internal sealed class MainForm : Form
         _contextMenuButton.Click += (_, _) => ToggleContextMenu();
         actionRow.Controls.Add(_contextMenuButton, 0, 0);
 
+        var aboutButton = new Button
+        {
+            Text = "About",
+            AutoSize = true,
+            Margin = new Padding(8, 0, 0, 0),
+        };
+        aboutButton.Click += (_, _) =>
+        {
+            using var about = new AboutForm();
+            about.ShowDialog(this);
+        };
+        actionRow.Controls.Add(aboutButton, 1, 0);
+
         _processButton.Text = "Shrink and copy";
         _processButton.AutoSize = true;
         _processButton.Anchor = AnchorStyles.Right;
         _processButton.Margin = Padding.Empty;
         _processButton.Padding = new Padding(12, 4, 12, 4);
         _processButton.Click += async (_, _) => await ProcessVideoAsync();
-        actionRow.Controls.Add(_processButton, 1, 0);
+        actionRow.Controls.Add(_processButton, 2, 0);
 
         root.Controls.Add(actionRow);
         Controls.Add(root);
@@ -204,7 +217,7 @@ internal sealed class MainForm : Form
                 _inputPath.Text,
                 selectedPreset,
                 _processingCancellation.Token);
-            CopyFileToClipboard(outputPath);
+            ClipboardFiles.Copy(outputPath);
 
             double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
             _status.Text = $"Copied {Path.GetFileName(outputPath)} ({sizeMb:0.0} MB)";
@@ -229,12 +242,6 @@ internal sealed class MainForm : Form
             _processingCancellation = null;
             SetBusy(false);
         }
-    }
-
-    private static void CopyFileToClipboard(string outputPath)
-    {
-        var files = new StringCollection { outputPath };
-        Clipboard.SetFileDropList(files);
     }
 
     private void SetBusy(bool busy)

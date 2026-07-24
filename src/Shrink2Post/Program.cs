@@ -1,3 +1,4 @@
+using Shrink2Post.Core;
 using Shrink2Post.Shell;
 using Shrink2Post.UI;
 
@@ -9,6 +10,20 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+
+        if (args.Length > 0
+            && args[0].Equals("--quick", StringComparison.OrdinalIgnoreCase))
+        {
+            if (TryGetQuickProcessRequest(
+                    args,
+                    out VideoPreset quickPreset,
+                    out string quickInputPath))
+            {
+                Application.Run(new QuickProcessForm(quickInputPath, quickPreset));
+            }
+
+            return;
+        }
 
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
@@ -32,7 +47,39 @@ internal static class Program
             return;
         }
 
-        string? inputPath = args.FirstOrDefault(File.Exists);
-        Application.Run(new MainForm(inputPath));
+        string? initialInputPath = args.FirstOrDefault(File.Exists);
+        Application.Run(new MainForm(initialInputPath));
+    }
+
+    private static bool TryGetQuickProcessRequest(
+        string[] args,
+        out VideoPreset preset,
+        out string inputPath)
+    {
+        preset = null!;
+        inputPath = string.Empty;
+
+        if (args.Length < 3)
+        {
+            return false;
+        }
+
+        VideoPreset? requestedPreset = VideoPreset.All.FirstOrDefault(
+            candidate => candidate.Id.Equals(args[1], StringComparison.OrdinalIgnoreCase));
+        inputPath = args[2];
+
+        if (requestedPreset is not null && File.Exists(inputPath))
+        {
+            preset = requestedPreset;
+            return true;
+        }
+
+        MessageBox.Show(
+            "Shrink2Post could not find the requested preset or video.",
+            "Shrink2Post",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
+        inputPath = string.Empty;
+        return false;
     }
 }

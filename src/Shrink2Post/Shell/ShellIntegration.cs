@@ -33,11 +33,13 @@ internal static class ShellIntegration
         {
             using RegistryKey menu =
                 Registry.CurrentUser.CreateSubKey(MenuKey(association));
-            menu.SetValue(null, "Shrink2Post…");
+            menu.SetValue(null, "Shrink2Post — under 10 MB and copy");
             menu.SetValue("Icon", $"\"{executablePath}\"");
 
             using RegistryKey command = menu.CreateSubKey("command");
-            command.SetValue(null, $"\"{executablePath}\" \"%1\"");
+            command.SetValue(
+                null,
+                $"\"{executablePath}\" --quick discord-10mb \"%1\"");
         }
 
         NotifyShell();
