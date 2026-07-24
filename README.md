@@ -2,6 +2,8 @@
 
 Right-click. Shrink. Paste.
 
+<img src="assets/shrink2post-logo.png" alt="Shrink2Post logo" width="420">
+
 Shrink2Post is a small Windows utility for making videos ready to post. It processes videos locally and copies the resulting file to the clipboard; it never uploads anything.
 
 ## First prototype
@@ -11,6 +13,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Vertical 9:16 output with a blurred background
 - One-click Windows Explorer action: compress below 10 MB and copy
 - Local processing through FFmpeg
+- Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
 - About window with supporter credits, donation links, and library notices
 
