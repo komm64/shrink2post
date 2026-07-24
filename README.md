@@ -48,6 +48,10 @@ resulting file is copied to the clipboard. A compatible classic submenu remains
 available under **Show more options** and on Windows 10. The submenu also provides
 **About** after a separator. Administrator access is not required.
 
+Development builds register the Windows 11 integration as a loose sparse package.
+Public release packages will need the same sparse package signed during release
+packaging.
+
 The About window displays the same supporter snapshot and ordering used by
 pixtube's `k64_supporters` integration. Refresh `data/supporters.json` from the
 authoritative `k64-supporters` repository before releases.

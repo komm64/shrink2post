@@ -33,30 +33,20 @@ internal static class Program
 
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
-            ShellIntegration.Install(Application.ExecutablePath);
-            if (!args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
-            {
-                MessageBox.Show(
-                    "Shrink2Post was added to the Explorer video context menu. "
-                    + "On Windows 11 it appears in the primary menu.",
-                    "Shrink2Post",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
+            RunContextMenuAction(
+                () => ShellIntegration.Install(Application.ExecutablePath),
+                "Shrink2Post was added to the Explorer video context menu. "
+                + "On Windows 11 it appears in the primary menu.",
+                args.Contains("--silent", StringComparer.OrdinalIgnoreCase));
             return;
         }
 
         if (args.Contains("--uninstall-context-menu", StringComparer.OrdinalIgnoreCase))
         {
-            ShellIntegration.Uninstall();
-            if (!args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
-            {
-                MessageBox.Show(
-                    "Shrink2Post was removed from the Explorer context menu.",
-                    "Shrink2Post",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
+            RunContextMenuAction(
+                ShellIntegration.Uninstall,
+                "Shrink2Post was removed from the Explorer context menu.",
+                args.Contains("--silent", StringComparer.OrdinalIgnoreCase));
             return;
         }
 
@@ -94,5 +84,39 @@ internal static class Program
             MessageBoxIcon.Error);
         inputPath = string.Empty;
         return false;
+    }
+
+    private static void RunContextMenuAction(
+        Action action,
+        string successMessage,
+        bool silent)
+    {
+        try
+        {
+            action();
+            if (!silent)
+            {
+                MessageBox.Show(
+                    successMessage,
+                    "Shrink2Post",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+        }
+        catch (Exception exception)
+        {
+            if (silent)
+            {
+                Console.Error.WriteLine(exception);
+                Environment.ExitCode = 1;
+                return;
+            }
+
+            MessageBox.Show(
+                exception.Message,
+                "Shrink2Post",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
     }
 }

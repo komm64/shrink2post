@@ -45,7 +45,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path .\build\explorer-extension | Out-Null
           Copy-Item .\build\shell\Release\Shrink2PostShell.dll .\build\explorer-extension
-          Copy-Item .\build\Shrink2Post.msix .\build\explorer-extension
+          New-Item -ItemType Directory -Force -Path .\build\explorer-extension\package | Out-Null
+          Copy-Item .\packaging\AppxManifest.xml .\build\explorer-extension\package
+          Copy-Item .\packaging\Assets .\build\explorer-extension\package -Recurse
       - uses: actions/upload-artifact@v7
         with:
           name: Shrink2Post-explorer-extension

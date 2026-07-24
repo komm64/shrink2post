@@ -12,7 +12,8 @@ internal static class ShellIntegration
     private const int SeparatorBefore = 0x20;
     private const string SharedMenuName = "Shrink2Post.ContextMenu";
     private const string ModernPackageName = "komm64.Shrink2Post";
-    private const string ModernPackageFileName = "Shrink2Post.msix";
+    private const string ModernPackageDirectoryName = "package";
+    private const string ModernManifestFileName = "AppxManifest.xml";
     private const string ModernShellFileName = "Shrink2PostShell.dll";
     private const string SharedMenuKey =
         @"Software\Classes\" + SharedMenuName;
@@ -146,9 +147,12 @@ internal static class ShellIntegration
         string directory = Path.GetDirectoryName(executablePath)
             ?? throw new InvalidOperationException(
                 "Could not determine the Shrink2Post installation directory.");
-        string packagePath = Path.Combine(directory, ModernPackageFileName);
+        string manifestPath = Path.Combine(
+            directory,
+            ModernPackageDirectoryName,
+            ModernManifestFileName);
         string shellPath = Path.Combine(directory, ModernShellFileName);
-        if (!File.Exists(packagePath) || !File.Exists(shellPath))
+        if (!File.Exists(manifestPath) || !File.Exists(shellPath))
         {
             throw new InvalidOperationException(
                 "The Windows 11 Explorer extension is missing. "
@@ -157,13 +161,12 @@ internal static class ShellIntegration
 
         RemoveModernPackage();
 
-        string escapedPackage = EscapePowerShellLiteral(packagePath);
+        string escapedManifest = EscapePowerShellLiteral(manifestPath);
         string escapedDirectory = EscapePowerShellLiteral(directory);
         PowerShellResult result = RunPowerShell(
             "$ErrorActionPreference = 'Stop'; "
-            + $"Add-AppxPackage -Path '{escapedPackage}' "
-            + $"-ExternalLocation '{escapedDirectory}' "
-            + "-AllowUnsigned -ForceUpdateFromAnyVersion");
+            + $"Add-AppxPackage -Register '{escapedManifest}' "
+            + $"-ExternalLocation '{escapedDirectory}'");
         EnsurePowerShellSucceeded(
             result,
             "Windows could not register the Shrink2Post Explorer extension.");
