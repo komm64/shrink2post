@@ -12,6 +12,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Square 1:1 output with a blurred background
 - Vertical 9:16 output with a blurred background
 - One-click Windows Explorer action: compress below 10 MB and copy
+- Native Windows 11 submenu in the primary context menu
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
@@ -41,9 +42,10 @@ dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 ```
 
 Use **Add Explorer menu** in the app to register the command for the current user.
-Right-click a video, choose **Show more options** on Windows 11, then select
-**Shrink2Post** and choose a preset from its submenu. Processing starts immediately
-and the resulting file is copied to the clipboard. The submenu also provides
+Right-click a video, select **Shrink2Post** in the primary Windows 11 context menu,
+and choose a preset from its submenu. Processing starts immediately and the
+resulting file is copied to the clipboard. A compatible classic submenu remains
+available under **Show more options** and on Windows 10. The submenu also provides
 **About** after a separator. Administrator access is not required.
 
 The About window displays the same supporter snapshot and ordering used by

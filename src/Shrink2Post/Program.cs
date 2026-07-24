@@ -35,7 +35,8 @@ internal static class Program
         {
             ShellIntegration.Install(Application.ExecutablePath);
             MessageBox.Show(
-                "Shrink2Post was added to the Explorer video context menu.",
+                "Shrink2Post was added to the Explorer video context menu. "
+                + "On Windows 11 it appears in the primary menu.",
                 "Shrink2Post",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

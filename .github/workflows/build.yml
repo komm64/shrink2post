@@ -16,3 +16,38 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - run: dotnet build .\src\Shrink2Post\Shrink2Post.csproj --configuration Release
+      - name: Configure native Explorer extension
+        run: cmake -S .\src\Shrink2PostShell -B .\build\shell -A x64
+      - name: Build native Explorer extension
+        run: cmake --build .\build\shell --config Release
+      - name: Smoke-test Explorer commands
+        run: >
+          .\build\shell\Release\Shrink2PostShellSmokeTest.exe
+          .\build\shell\Release\Shrink2PostShell.dll
+      - name: Pack sparse Windows 11 package
+        shell: powershell
+        run: |
+          $staging = Join-Path $PWD 'build\package'
+          New-Item -ItemType Directory -Force -Path (Join-Path $staging 'Assets') | Out-Null
+          Copy-Item .\packaging\AppxManifest.xml $staging
+          Copy-Item .\packaging\Assets\*.png (Join-Path $staging 'Assets')
+          $makeAppx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
+            -Recurse -Filter makeappx.exe |
+            Where-Object FullName -Like '*\x64\makeappx.exe' |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          & $makeAppx pack /o /nv /d $staging /p .\build\Shrink2Post.msix
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+      - name: Collect Explorer extension
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path .\build\explorer-extension | Out-Null
+          Copy-Item .\build\shell\Release\Shrink2PostShell.dll .\build\explorer-extension
+          Copy-Item .\build\Shrink2Post.msix .\build\explorer-extension
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Shrink2Post-explorer-extension
+          path: build/explorer-extension/*
+          if-no-files-found: error
