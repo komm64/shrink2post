@@ -25,6 +25,12 @@ internal static class Program
             return;
         }
 
+        if (args.Contains("--about", StringComparer.OrdinalIgnoreCase))
+        {
+            Application.Run(new AboutForm());
+            return;
+        }
+
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             ShellIntegration.Install(Application.ExecutablePath);

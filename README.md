@@ -39,8 +39,9 @@ dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 
 Use **Add Explorer menu** in the app to register the command for the current user.
 Right-click a video, choose **Show more options** on Windows 11, then select
-**Shrink2Post — under 10 MB and copy**. Processing starts immediately and the
-resulting file is copied to the clipboard. Administrator access is not required.
+**Shrink2Post** and choose a preset from its submenu. Processing starts immediately
+and the resulting file is copied to the clipboard. The submenu also provides
+**About** after a separator. Administrator access is not required.
 
 The About window displays the same supporter snapshot and ordering used by
 pixtube's `k64_supporters` integration. Refresh `data/supporters.json` from the

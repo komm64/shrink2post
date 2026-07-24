@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
+using Shrink2Post.Core;
 
 namespace Shrink2Post.Shell;
 
@@ -7,6 +8,7 @@ internal static class ShellIntegration
 {
     private const uint AssociationChanged = 0x08000000;
     private const uint NotifyByIdList = 0x0000;
+    private const int SeparatorBefore = 0x20;
     private static readonly string[] Associations =
     [
         "video",
@@ -23,7 +25,10 @@ internal static class ShellIntegration
         return Associations.All(association =>
         {
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(MenuKey(association));
-            return key is not null;
+            using RegistryKey? aboutCommand =
+                key?.OpenSubKey(@"ExtendedSubCommandsKey\shell\99-about\command");
+            return key?.GetValue("MUIVerb") as string == "Shrink2Post"
+                && aboutCommand is not null;
         });
     }
 
@@ -31,15 +36,39 @@ internal static class ShellIntegration
     {
         foreach (string association in Associations)
         {
+            Registry.CurrentUser.DeleteSubKeyTree(
+                MenuKey(association),
+                throwOnMissingSubKey: false);
+
             using RegistryKey menu =
                 Registry.CurrentUser.CreateSubKey(MenuKey(association));
-            menu.SetValue(null, "Shrink2Post — under 10 MB and copy");
-            menu.SetValue("Icon", $"\"{executablePath}\"");
+            menu.SetValue("MUIVerb", "Shrink2Post");
+            menu.SetValue("Icon", executablePath);
 
-            using RegistryKey command = menu.CreateSubKey("command");
-            command.SetValue(
-                null,
-                $"\"{executablePath}\" --quick discord-10mb \"%1\"");
+            using RegistryKey shell =
+                menu.CreateSubKey(@"ExtendedSubCommandsKey\shell");
+            for (int index = 0; index < VideoPreset.All.Count; index++)
+            {
+                VideoPreset preset = VideoPreset.All[index];
+                using RegistryKey action =
+                    shell.CreateSubKey($"{index + 1:D2}-{preset.Id}");
+                action.SetValue("MUIVerb", preset.Name);
+
+                using RegistryKey command = action.CreateSubKey("command");
+                command.SetValue(
+                    null,
+                    $"\"{executablePath}\" --quick {preset.Id} \"%1\"");
+            }
+
+            using RegistryKey about = shell.CreateSubKey("99-about");
+            about.SetValue("MUIVerb", "About");
+            about.SetValue(
+                "CommandFlags",
+                SeparatorBefore,
+                RegistryValueKind.DWord);
+
+            using RegistryKey aboutCommand = about.CreateSubKey("command");
+            aboutCommand.SetValue(null, $"\"{executablePath}\" --about");
         }
 
         NotifyShell();
