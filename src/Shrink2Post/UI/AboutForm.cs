@@ -70,14 +70,13 @@ internal sealed class AboutForm : Form
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         content.Controls.Add(SectionTitle("Supporters"));
-        content.Controls.Add(new Label
+        content.Controls.Add(new PaletteCycleLabel
         {
             Text = "Huge thanks to everyone supporting komm64's work:",
-            AutoSize = true,
-            Anchor = AnchorStyles.None,
+            Dock = DockStyle.Top,
             Margin = new Padding(0, 4, 0, 12),
         });
-        content.Controls.Add(BuildSupporterLine(_supporters.Names));
+        content.Controls.Add(BuildSupporterList(_supporters.Names));
 
         string updatedText = _supporters.GeneratedAt is DateTimeOffset generatedAt
             ? $"Supporter list updated {generatedAt:yyyy-MM-dd}"
@@ -221,7 +220,7 @@ internal sealed class AboutForm : Form
         return row;
     }
 
-    private Control BuildSupporterLine(IReadOnlyList<string> names)
+    private Control BuildSupporterList(IReadOnlyList<string> names)
     {
         if (names.Count == 0)
         {
@@ -234,21 +233,12 @@ internal sealed class AboutForm : Form
             };
         }
 
-        var viewport = new Panel
+        return new PaletteCycleLabel
         {
+            Text = string.Join(Environment.NewLine, names),
             Dock = DockStyle.Top,
-            Height = 42,
-            AutoScroll = true,
             Margin = Padding.Empty,
         };
-        viewport.Controls.Add(new Label
-        {
-            Text = string.Join(", ", names),
-            AutoSize = true,
-            Location = new Point(0, 4),
-        });
-
-        return viewport;
     }
 
     private Label SectionTitle(string text) =>
