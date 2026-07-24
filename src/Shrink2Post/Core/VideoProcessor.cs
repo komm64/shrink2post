@@ -24,25 +24,27 @@ internal sealed class VideoProcessor
             throw new FileNotFoundException("The selected video no longer exists.", inputPath);
         }
 
-        bool alreadyWithinSizeLimit = preset.TargetBytes is long maximumBytes
-            && new FileInfo(inputPath).Length <= maximumBytes;
-        if (alreadyWithinSizeLimit && preset.MaximumDurationSeconds is null)
-        {
-            StatusChanged?.Invoke("Already under the size limit; using the original…");
-            return inputPath;
-        }
-
+        long inputBytes = new FileInfo(inputPath).Length;
+        bool alreadyWithinSizeLimit = preset.TargetBytes is not long maximumBytes
+            || inputBytes <= maximumBytes;
         FfmpegTools tools = FfmpegLocator.Find();
         StatusChanged?.Invoke("Reading video information…");
-        double durationSeconds = await ProbeDurationAsync(
+        MediaInfo media = await MediaProbe.ReadAsync(
             tools.FfprobePath,
             inputPath,
             cancellationToken);
-        EnsureDurationIsAllowed(durationSeconds, preset);
+        EnsureDurationIsAllowed(media.DurationSeconds, preset);
 
-        if (alreadyWithinSizeLimit)
+        bool isCompatible = VideoCompatibility.IsCompatible(
+            inputPath,
+            media,
+            preset.Compatibility);
+        if (preset.Canvas is CanvasMode.Original
+            && alreadyWithinSizeLimit
+            && isCompatible)
         {
-            StatusChanged?.Invoke("Already under the size limit; using the original…");
+            StatusChanged?.Invoke(
+                "Already within the size and format limits; using the original…");
             return inputPath;
         }
 
@@ -56,14 +58,22 @@ internal sealed class VideoProcessor
         {
             if (preset.TargetBytes is long targetBytes)
             {
+                long encodingTargetBytes = alreadyWithinSizeLimit
+                    ? Math.Min(
+                        targetBytes,
+                        (long)Math.Ceiling(inputBytes / TargetHeadroom))
+                    : targetBytes;
                 await EncodeToTargetAsync(
                     tools.FfmpegPath,
                     inputPath,
                     outputPath,
                     preset,
-                    targetBytes,
-                    durationSeconds,
+                    encodingTargetBytes,
+                    media.DurationSeconds,
                     encoder,
+                    alreadyWithinSizeLimit
+                        ? "Converting to a post-ready MP4…"
+                        : "Compressing to the selected size…",
                     cancellationToken);
             }
             else
@@ -76,6 +86,21 @@ internal sealed class VideoProcessor
                     preset,
                     encoder,
                     cancellationToken);
+            }
+
+            StatusChanged?.Invoke("Verifying the output…");
+            MediaInfo outputMedia = await MediaProbe.ReadAsync(
+                tools.FfprobePath,
+                outputPath,
+                cancellationToken);
+            if (!VideoCompatibility.IsCompatible(
+                    outputPath,
+                    outputMedia,
+                    preset.Compatibility))
+            {
+                throw new InvalidOperationException(
+                    "The converted video did not meet the selected service's "
+                    + "format requirements.");
             }
 
             return outputPath;
@@ -95,11 +120,12 @@ internal sealed class VideoProcessor
         long targetBytes,
         double durationSeconds,
         VideoEncoderPlan encoder,
+        string status,
         CancellationToken cancellationToken)
     {
         int videoBitrateKbps = CalculateVideoBitrate(targetBytes, durationSeconds);
 
-        StatusChanged?.Invoke($"Compressing with {encoder.DisplayName}…");
+        StatusChanged?.Invoke($"{status.TrimEnd('…')} with {encoder.DisplayName}…");
         await EncodeToBitrateAsync(
             ffmpegPath,
             inputPath,
@@ -146,34 +172,6 @@ internal sealed class VideoProcessor
     private static string FormatMegabytes(long bytes) =>
         $"{bytes / 1_000_000d:0.#} MB";
 
-    private static async Task<double> ProbeDurationAsync(
-        string ffprobePath,
-        string inputPath,
-        CancellationToken cancellationToken)
-    {
-        string output = await ProcessRunner.RunAsync(
-            ffprobePath,
-            [
-                "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                inputPath,
-            ],
-            cancellationToken);
-
-        if (!double.TryParse(
-                output.Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double durationSeconds)
-            || durationSeconds <= 0)
-        {
-            throw new InvalidOperationException("FFprobe could not determine the video duration.");
-        }
-
-        return durationSeconds;
-    }
-
     internal static void EnsureDurationIsAllowed(
         double durationSeconds,
         VideoPreset preset)
@@ -189,7 +187,8 @@ internal sealed class VideoProcessor
         TimeSpan roundedDuration = TimeSpan.FromSeconds(Math.Ceiling(durationSeconds));
         string formattedDuration = FormatDuration(roundedDuration);
 
-        if (preset.MaximumDurationSeconds is double platformMaximum)
+        if (preset.MaximumDurationSeconds is double platformMaximum
+            && platformMaximum <= MaximumDurationSeconds)
         {
             string formattedMaximum = FormatDuration(
                 TimeSpan.FromSeconds(platformMaximum));
@@ -238,7 +237,8 @@ internal sealed class VideoProcessor
             arguments,
             preset,
             TargetDimensions(videoBitrateKbps));
-        arguments.AddRange(["-map", "0:a?"]);
+        arguments.AddRange(["-map", "0:a:0?"]);
+        AddCompatibilityArguments(arguments, preset);
         encoder.AddBitrateArguments(arguments, videoBitrateKbps);
         arguments.AddRange(
         [
@@ -262,7 +262,8 @@ internal sealed class VideoProcessor
     {
         var arguments = CommonInputArguments(inputPath);
         AddVideoMappingAndFilter(arguments, preset, null);
-        arguments.AddRange(["-map", "0:a?"]);
+        arguments.AddRange(["-map", "0:a:0?"]);
+        AddCompatibilityArguments(arguments, preset);
         encoder.AddQualityArguments(arguments);
         arguments.AddRange(
         [
@@ -306,7 +307,13 @@ internal sealed class VideoProcessor
                 "-map", "0:v:0",
                 "-vf",
                 $"scale=w='min(iw,{maxWidth})':h='min(ih,{maxHeight})':" +
-                "force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+                "force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                + "setsar=1"
+                + (preset.Compatibility is CompatibilityProfile.X
+                    ? ",pad=w='max(iw,ceil(ih/2.39/2)*2)':"
+                        + "h='max(ih,ceil(iw/2.39/2)*2)':"
+                        + "x='(ow-iw)/2':y='(oh-ih)/2'"
+                    : string.Empty),
             ]);
             return;
         }
@@ -329,6 +336,16 @@ internal sealed class VideoProcessor
             "[blur][front]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]";
 
         arguments.AddRange(["-filter_complex", filter, "-map", "[v]"]);
+    }
+
+    private static void AddCompatibilityArguments(
+        List<string> arguments,
+        VideoPreset preset)
+    {
+        if (preset.Compatibility is CompatibilityProfile.X)
+        {
+            arguments.AddRange(["-fpsmax", "40"]);
+        }
     }
 
     private static void TryDelete(string path)

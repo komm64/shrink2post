@@ -1,12 +1,19 @@
 using Shrink2Post.Core;
 
-VideoPreset discord = GetPreset("discord-10mb");
-VideoPreset x = GetPreset(VideoPreset.XId);
-VideoPreset bluesky = GetPreset("bluesky-300mb");
+VideoPreset discord = GetPreset("discord-10mb", hasXPremium: false);
+VideoPreset x = GetPreset(VideoPreset.XId, hasXPremium: false);
+VideoPreset premiumX = GetPreset(VideoPreset.XId, hasXPremium: true);
+VideoPreset bluesky = GetPreset("bluesky-300mb", hasXPremium: false);
 
 Require(discord.TargetBytes == 10_000_000, "Discord limit must be 10 MB.");
 Require(x.TargetBytes == 512_000_000, "X limit must be 512 MB.");
 Require(x.MaximumDurationSeconds == 140, "X duration must be 140 seconds.");
+Require(
+    premiumX.TargetBytes == 16_000_000_000,
+    "X Premium limit must be 16 GB.");
+Require(
+    premiumX.MaximumDurationSeconds == 14_400,
+    "X Premium platform duration must be four hours.");
 Require(bluesky.TargetBytes == 300_000_000, "Bluesky limit must be 300 MB.");
 Require(
     bluesky.MaximumDurationSeconds == 180,
@@ -15,40 +22,75 @@ Require(
     VideoPreset.ExplorerPresets(hasXPremium: false).Any(preset => preset.Id == VideoPreset.XId),
     "X must appear for non-Premium users.");
 Require(
-    VideoPreset.ExplorerPresets(hasXPremium: true).All(preset => preset.Id != VideoPreset.XId),
-    "X must be hidden for Premium users.");
+    VideoPreset.ExplorerPresets(hasXPremium: true).Any(preset => preset.Id == VideoPreset.XId),
+    "X must remain available for Premium format conversion.");
 VideoProcessor.EnsureDurationIsAllowed(140, x);
 VideoProcessor.EnsureDurationIsAllowed(180, bluesky);
+VideoProcessor.EnsureDurationIsAllowed(600, premiumX);
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(141, x),
     "X must reject videos over 140 seconds.");
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(181, bluesky),
     "Bluesky must reject videos over 180 seconds.");
+RequireThrows(
+    () => VideoProcessor.EnsureDurationIsAllowed(601, premiumX),
+    "The ten-minute safety limit must still apply to X Premium.");
 
-string smallFile = Path.Combine(
-    Path.GetTempPath(),
-    $"shrink2post-small-{Guid.NewGuid():N}.mp4");
-try
-{
-    await File.WriteAllBytesAsync(smallFile, []);
-    string result = await new VideoProcessor().ProcessAsync(
-        smallFile,
-        discord,
-        CancellationToken.None);
-    Require(
-        result == smallFile,
-        "An original already below the limit must be returned without FFmpeg.");
-}
-finally
-{
-    File.Delete(smallFile);
-}
+var compatibleMp4 = new MediaInfo(
+    30,
+    "mov,mp4,m4a,3gp,3g2,mj2",
+    1,
+    "h264",
+    "yuv420p",
+    1920,
+    1080,
+    30,
+    8_000_000,
+    ["aac"]);
+Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4,
+        CompatibilityProfile.PostSafeMp4),
+    "A standard H.264/AAC MP4 must be reusable.");
+Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4,
+        CompatibilityProfile.X),
+    "A standard H.264/AAC MP4 must meet X format limits.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.webm",
+        compatibleMp4 with { FormatName = "matroska,webm", VideoCodec = "vp9" },
+        CompatibilityProfile.PostSafeMp4),
+    "WebM must be converted for every post preset.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 60 },
+        CompatibilityProfile.X),
+    "X must convert video above 40 fps.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { VideoCodec = "hevc" },
+        CompatibilityProfile.PostSafeMp4),
+    "Non-H.264 video must be converted.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { AudioCodecs = ["aac", "aac"] },
+        CompatibilityProfile.PostSafeMp4),
+    "Multiple audio tracks must be converted to one.");
 
 Console.WriteLine("Shrink2Post smoke tests passed.");
 
-static VideoPreset GetPreset(string id) =>
-    VideoPreset.All.Single(preset => preset.Id == id);
+static VideoPreset GetPreset(string id, bool hasXPremium) =>
+    VideoPreset
+        .ForSettings(hasXPremium)
+        .Single(preset => preset.Id == id);
 
 static void Require(bool condition, string message)
 {

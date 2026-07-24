@@ -119,7 +119,7 @@ int wmain(int argumentCount, wchar_t** arguments)
     FreeLibrary(module);
 
     const bool countOk = Check(
-        commandCount == 6 || commandCount == 7,
+        commandCount == 7,
         L"Unexpected subcommand count.");
     return titleOk && flagsOk && countOk ? 0 : 1;
 }

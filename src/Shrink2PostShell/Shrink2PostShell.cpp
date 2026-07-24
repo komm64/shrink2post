@@ -75,10 +75,7 @@ std::vector<CommandKind> BuildChildCommands()
     std::vector<CommandKind> commands;
     commands.reserve(7);
     commands.push_back(CommandKind::Discord);
-    if (!HasXPremium())
-    {
-        commands.push_back(CommandKind::X);
-    }
+    commands.push_back(CommandKind::X);
     commands.push_back(CommandKind::Bluesky);
     commands.push_back(CommandKind::Square);
     commands.push_back(CommandKind::Shorts);
@@ -294,7 +291,11 @@ public:
         case CommandKind::Discord:
             return DuplicateString(L"Discord — under 10 MB", name);
         case CommandKind::X:
-            return DuplicateString(L"X — under 512 MB", name);
+            return DuplicateString(
+                HasXPremium()
+                    ? L"X — Premium, post-ready"
+                    : L"X — under 512 MB",
+                name);
         case CommandKind::Bluesky:
             return DuplicateString(L"Bluesky — under 300 MB", name);
         case CommandKind::Square:
@@ -391,7 +392,7 @@ public:
         case CommandKind::Discord:
             return LaunchPreset(items, L"discord-10mb");
         case CommandKind::X:
-            return LaunchPreset(items, L"x-512mb");
+            return LaunchPreset(items, L"x");
         case CommandKind::Bluesky:
             return LaunchPreset(items, L"bluesky-300mb");
         case CommandKind::Square:

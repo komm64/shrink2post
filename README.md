@@ -9,7 +9,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 ## First prototype
 
 - Discord preset targeting a file size below 10 MB
-- X preset targeting 512 MB and 140 seconds for non-Premium accounts
+- X preset using standard or Premium limits and converting unsupported formats
 - Bluesky preset targeting 300 MB and 3 minutes
 - Square 1:1 output with a blurred background
 - Vertical 9:16 output with a blurred background
@@ -18,8 +18,9 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
-- Original-file clipboard copy when a video is already below its preset limit
-- Options window that hides the X preset for X Premium users
+- Original-file clipboard copy only when both size and format are compatible
+- Shared MP4/H.264/AAC compatibility checks across every preset
+- Options window that applies X Premium limits while keeping format conversion available
 - About window with supporter credits, donation links, and library notices
 
 ## Requirements

@@ -73,8 +73,17 @@ internal static class Program
             return false;
         }
 
-        VideoPreset? requestedPreset = VideoPreset.All.FirstOrDefault(
-            candidate => candidate.Id.Equals(args[1], StringComparison.OrdinalIgnoreCase));
+        string requestedId = args[1].Equals(
+            "x-512mb",
+            StringComparison.OrdinalIgnoreCase)
+                ? VideoPreset.XId
+                : args[1];
+        VideoPreset? requestedPreset = VideoPreset
+            .ForSettings(AppSettings.HasXPremium)
+            .FirstOrDefault(
+                candidate => candidate.Id.Equals(
+                    requestedId,
+                    StringComparison.OrdinalIgnoreCase));
         inputPath = args[2];
 
         if (requestedPreset is not null && File.Exists(inputPath))

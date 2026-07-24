@@ -54,8 +54,8 @@ internal sealed class OptionsForm : Form
 
         root.Controls.Add(new Label
         {
-            Text = "When enabled, the X compression command is hidden. "
-                + "Premium's upload allowance does not need a dedicated Shrink2Post preset.",
+            Text = "Uses X Premium's upload limits. The X command stays available "
+                + "to convert unsupported files such as WebM into a post-ready MP4.",
             AutoSize = true,
             MaximumSize = new Size(470, 0),
             ForeColor = SystemColors.GrayText,
