@@ -22,6 +22,7 @@ jobs:
       VERSION_INPUT: ${{ inputs.version }}
       VPK_REPO_URL: https://github.com/${{ github.repository }}
       VPK_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
 
     steps:
       - uses: actions/checkout@v6
@@ -62,7 +63,10 @@ jobs:
           $previous = Join-Path $PWD 'artifacts\previous-releases'
           New-Item -ItemType Directory -Force -Path $previous | Out-Null
 
-          dotnet tool run vpk -- download github --outputDir $previous
+          dotnet tool run vpk -- download github `
+            --repoUrl $env:VPK_REPO_URL `
+            --token $env:VPK_TOKEN `
+            --outputDir $previous
           if ($LASTEXITCODE -eq 0) {
             "directory=$previous" >> $env:GITHUB_OUTPUT
             exit 0
@@ -116,6 +120,8 @@ jobs:
           $releases = Join-Path $PWD "artifacts\release-$env:RELEASE_VERSION\releases"
           dotnet tool run vpk -- upload github `
             --outputDir $releases `
+            --repoUrl $env:VPK_REPO_URL `
+            --token $env:VPK_TOKEN `
             --tag $env:RELEASE_TAG `
             --releaseName "Shrink2Post $env:RELEASE_VERSION" `
             --targetCommitish $env:GITHUB_SHA `
