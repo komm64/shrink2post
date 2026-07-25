@@ -63,28 +63,31 @@ jobs:
           $previous = Join-Path $PWD 'artifacts\previous-releases'
           New-Item -ItemType Directory -Force -Path $previous | Out-Null
 
-          dotnet tool run vpk -- download github `
-            --repoUrl $env:VPK_REPO_URL `
-            --token $env:VPK_TOKEN `
-            --outputDir $previous
-          if ($LASTEXITCODE -eq 0) {
-            "directory=$previous" >> $env:GITHUB_OUTPUT
+          $latestJson = gh api `
+            "repos/$env:GITHUB_REPOSITORY/releases/latest" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh api "repos/$env:GITHUB_REPOSITORY" --silent
+            if ($LASTEXITCODE -ne 0) {
+              throw 'GitHub repository access failed.'
+            }
+
+            $global:LASTEXITCODE = 0
+            Write-Host 'No previous stable release; building the first release.'
+            "directory=" >> $env:GITHUB_OUTPUT
             exit 0
           }
 
-          gh api "repos/$env:GITHUB_REPOSITORY" --silent
+          $latestTag = ($latestJson | ConvertFrom-Json).tag_name
+          gh release download $latestTag `
+            --dir $previous `
+            --pattern 'Shrink2Post-*-full.nupkg' `
+            --pattern 'RELEASES' `
+            --pattern 'releases.win.json'
           if ($LASTEXITCODE -ne 0) {
-            throw 'GitHub repository access failed.'
+            throw "Could not download stable release $latestTag."
           }
 
-          gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --silent 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            throw 'A stable release exists, but Velopack could not download it.'
-          }
-
-          $global:LASTEXITCODE = 0
-          Write-Host 'No previous stable release; building the first release.'
-          "directory=" >> $env:GITHUB_OUTPUT
+          "directory=$previous" >> $env:GITHUB_OUTPUT
 
       - name: Build installer and update packages
         shell: pwsh
