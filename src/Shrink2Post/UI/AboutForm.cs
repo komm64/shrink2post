@@ -276,11 +276,6 @@ internal sealed class AboutForm : Form
                 https://github.com/dotnet/winforms
                 Licensed under the MIT License.
 
-                Microsoft.Windows.SDK.NET and CsWinRT
-                Windows API projections and runtime support.
-                https://github.com/microsoft/CsWinRT
-                Licensed under the MIT License.
-
                 Velopack
                 Installer and automatic update framework.
                 https://velopack.io/
