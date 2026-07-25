@@ -61,6 +61,11 @@ internal static class AppSettings
         }
     }
 
+    public static void RemoveAll() =>
+        Registry.CurrentUser.DeleteSubKeyTree(
+            RegistryKeyPath,
+            throwOnMissingSubKey: false);
+
     private static bool ReadBoolean(string name, bool defaultValue)
     {
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath);

@@ -36,6 +36,34 @@ scheduled task, or startup entry. If automatic updates are enabled, selecting a
 post action may start one asynchronous GitHub Release check. A downloaded update
 is applied after Shrink2Post exits.
 
+## System changes and uninstall
+
+Shrink2Post is installed per user under `%LOCALAPPDATA%\Shrink2Post`. It adds a
+Start menu shortcut, per-user settings, and Explorer context-menu registrations.
+On Windows 11 it also registers a sparse application package for the primary
+Explorer menu. These changes are shown by the installer before installation.
+
+Uninstall from **Windows Settings > Apps > Installed apps > Shrink2Post >
+Uninstall**. The uninstaller removes the application, shortcut, Explorer
+registrations, sparse package registration, and Shrink2Post's per-user settings.
+
+## Privacy
+
+Videos are processed locally and are never uploaded by Shrink2Post. The complete
+network behavior and relevant third-party policies are documented in the
+[privacy policy](PRIVACY.md).
+
+## Code signing policy
+
+Signed Windows releases follow the
+[Code signing policy](CODE_SIGNING_POLICY.md).
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+An asset is covered by this policy only when Windows reports a valid
+Authenticode signature. A release explicitly marked as unsigned is not covered
+by the policy.
+
 ## Development requirements
 
 - Windows 10 or later

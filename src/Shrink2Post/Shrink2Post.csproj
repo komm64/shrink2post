@@ -9,6 +9,12 @@
     <AssemblyName>Shrink2Post</AssemblyName>
     <RootNamespace>Shrink2Post</RootNamespace>
     <Version>0.1.0</Version>
+    <Product>Shrink2Post</Product>
+    <Company>komm64</Company>
+    <Authors>komm64</Authors>
+    <Description>Post-ready video compression from Windows Explorer.</Description>
+    <Copyright>Copyright © 2026 komm64</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\Shrink2Post.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>

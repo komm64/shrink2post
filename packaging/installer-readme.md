@@ -7,3 +7,22 @@ video.
 
 Automatic update checks run only after you start a post action. Shrink2Post
 does not install a background service, tray application, or scheduled task.
+
+The per-user installation:
+
+- installs files under `%LOCALAPPDATA%\Shrink2Post`;
+- adds a Start menu shortcut;
+- adds per-user Explorer context-menu registrations;
+- registers a sparse application package for the primary Explorer menu on
+  Windows 11; and
+- stores Shrink2Post settings for the current Windows user.
+
+Uninstall from **Windows Settings > Apps > Installed apps > Shrink2Post >
+Uninstall**. The uninstaller removes the application, shortcut, Explorer
+registrations, sparse package registration, and Shrink2Post settings.
+
+Privacy policy:
+https://github.com/komm64/shrink2post/blob/main/PRIVACY.md
+
+Code signing policy:
+https://github.com/komm64/shrink2post/blob/main/CODE_SIGNING_POLICY.md

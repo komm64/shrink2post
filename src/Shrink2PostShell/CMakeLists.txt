@@ -1,9 +1,23 @@
 cmake_minimum_required(VERSION 3.21)
 project(Shrink2PostShell LANGUAGES CXX)
 
+set(SHRINK2POST_VERSION "0.1.0" CACHE STRING "Shrink2Post release version")
+if(NOT SHRINK2POST_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+    message(FATAL_ERROR "SHRINK2POST_VERSION must use x.y.z syntax")
+endif()
+set(SHRINK2POST_VERSION_MAJOR "${CMAKE_MATCH_1}")
+set(SHRINK2POST_VERSION_MINOR "${CMAKE_MATCH_2}")
+set(SHRINK2POST_VERSION_PATCH "${CMAKE_MATCH_3}")
+configure_file(
+    Shrink2PostShellVersion.rc.in
+    "${CMAKE_CURRENT_BINARY_DIR}/Shrink2PostShellVersion.rc"
+    @ONLY
+)
+
 add_library(Shrink2PostShell SHARED
     Shrink2PostShell.def
     Shrink2PostShell.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/Shrink2PostShellVersion.rc"
 )
 
 target_compile_features(Shrink2PostShell PRIVATE cxx_std_20)

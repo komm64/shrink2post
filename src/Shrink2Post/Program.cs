@@ -20,8 +20,11 @@ internal static class Program
                 _ => TryRunVelopackHook(
                     () => ShellIntegration.RestoreAfterUpdate(
                         Application.ExecutablePath)))
-            .OnBeforeUninstallFastCallback(
-                _ => TryRunVelopackHook(ShellIntegration.Uninstall))
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                TryRunVelopackHook(ShellIntegration.Uninstall);
+                TryRunVelopackHook(AppSettings.RemoveAll);
+            })
             .Run();
 
         ApplicationConfiguration.Initialize();

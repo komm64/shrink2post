@@ -72,6 +72,22 @@ function Get-SingleFile {
     return $matches[0]
 }
 
+function Assert-ReleaseMetadata {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    $metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+    if ($metadata.ProductName -ne 'Shrink2Post') {
+        throw "$Path has ProductName '$($metadata.ProductName)'; expected Shrink2Post."
+    }
+
+    if ($metadata.ProductVersion -ne $Version) {
+        throw "$Path has ProductVersion '$($metadata.ProductVersion)'; expected $Version."
+    }
+}
+
 if (Test-Path -LiteralPath $outputRoot) {
     Remove-Item -LiteralPath $outputRoot -Recurse -Force
 }
@@ -126,7 +142,8 @@ Invoke-Native 'cmake' @(
     '-B',
     $nativeBuildRoot,
     '-A',
-    'x64'
+    'x64',
+    "-DSHRINK2POST_VERSION=$Version"
 )
 Invoke-Native 'cmake' @(
     '--build',
@@ -164,6 +181,8 @@ Invoke-Native 'dotnet' @(
 Copy-Item -LiteralPath (
     Join-Path $nativeBuildRoot 'Release\Shrink2PostShell.dll'
 ) -Destination $publishRoot
+Assert-ReleaseMetadata (Join-Path $publishRoot 'Shrink2Post.exe')
+Assert-ReleaseMetadata (Join-Path $publishRoot 'Shrink2PostShell.dll')
 
 $packageRoot = Join-Path $publishRoot 'package'
 $packageAssetsRoot = Join-Path $packageRoot 'Assets'
@@ -287,6 +306,9 @@ if (-not $SkipVelopack) {
         'true',
         '--outputDir',
         $releasesRoot
+    )
+    Assert-ReleaseMetadata (
+        Join-Path $releasesRoot 'Shrink2Post-win-Setup.exe'
     )
 }
 

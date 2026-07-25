@@ -7,3 +7,15 @@ Initial public release.
 - Hardware-accelerated encoding with an x264 fallback
 - Local-only processing and clipboard output
 - Action-triggered automatic updates with no resident background process
+
+## Code signing policy
+
+This initial release is unsigned and exists to establish the released Windows
+artifact required for the SignPath Foundation application. Windows will report
+an unknown publisher. It is not covered by the signed-release policy and its
+assets will not be silently replaced after publication.
+
+Future signed releases will follow the
+[Code signing policy](https://github.com/komm64/shrink2post/blob/main/CODE_SIGNING_POLICY.md).
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.

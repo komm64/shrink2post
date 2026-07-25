@@ -20,10 +20,44 @@ later releases include a delta package. The first release has no delta.
 
 ## Signing gate
 
-Do not publish a Windows installer until both the application and installer
-have a trusted Authenticode signature. Velopack accepts signing configuration
-through its `VPK_SIGN_PARAMS`, `VPK_SIGN_TEMPLATE`, or
-`VPK_AZURE_TRUSTED_SIGN_FILE` environment variables.
+Routine releases must not be published until both the application and installer
+have a trusted Authenticode signature.
+
+The one permitted exception is the initial public artifact needed to apply for
+the SignPath Foundation OSS program. It must be marked **unsigned** in its
+release notes, pass every other release gate, and must not have its published
+assets replaced later. After SignPath approval, publish a new version containing
+the first signed build.
+
+SignPath requirements are documented in
+[`CODE_SIGNING_POLICY.md`](../CODE_SIGNING_POLICY.md). The GitHub Actions
+integration must upload the unsigned artifact before submitting its artifact ID
+to SignPath, use GitHub-hosted runners, and require manual signing approval.
+
+### SignPath signing topology
+
+Signing is a two-stage process because the Velopack package and installer must
+contain the already-signed Shrink2Post binaries:
+
+1. Build the publish directory and upload `Shrink2Post.exe` and
+   `Shrink2PostShell.dll` as a GitHub Actions artifact.
+2. Submit that artifact to SignPath and manually approve it.
+3. Replace the two unsigned build outputs with the returned signed files.
+4. Build the Velopack full/delta packages and installer.
+5. Upload `Shrink2Post-win-Setup.exe` as a second GitHub Actions artifact,
+   submit it to SignPath, and manually approve it.
+6. Replace the unsigned installer, regenerate checksums, and create the draft
+   GitHub Release.
+
+The first artifact configuration must sign only `Shrink2Post.exe` and
+`Shrink2PostShell.dll`. It must not sign Velopack's execution stubs, Squirrel,
+FFmpeg, or ffprobe. These are upstream binaries and may be included unsigned
+inside the signed Shrink2Post package.
+
+Configure the workflow only after SignPath provides the organization ID,
+project slug, signing-policy slug, artifact-configuration slugs, and API token.
+Store the API token in `SIGNPATH_API_TOKEN`; use GitHub repository variables for
+the non-secret IDs and slugs.
 
 Before publishing, verify:
 
