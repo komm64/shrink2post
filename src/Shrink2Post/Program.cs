@@ -27,13 +27,13 @@ internal static class Program
 
         if (args.Contains("--about", StringComparer.OrdinalIgnoreCase))
         {
-            Application.Run(new AboutForm());
+            Application.Run(new AboutForm(AboutFormTab.About));
             return;
         }
 
         if (args.Contains("--options", StringComparer.OrdinalIgnoreCase))
         {
-            Application.Run(new OptionsForm());
+            Application.Run(new AboutForm(AboutFormTab.Options));
             return;
         }
 

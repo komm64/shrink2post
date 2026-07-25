@@ -20,8 +20,8 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - A 10-minute input limit checked before encoding
 - Original-file clipboard copy only when both size and format are compatible
 - Shared MP4/H.264/AAC compatibility checks across every preset
-- Options window that applies X Premium limits while keeping format conversion available
-- About window with supporter credits, donation links, and library notices
+- Tabbed Options/About window for X Premium limits, supporter credits, donation
+  links, and library notices
 
 ## Requirements
 
@@ -52,7 +52,8 @@ and choose a preset from its submenu. Processing starts immediately and the
 resulting file is copied to the clipboard. A compatible classic submenu remains
 available under **Show more options** and on Windows 10. The submenu also provides
 **Options…** after a separator; About remains available from Options and the main
-window. Administrator access is not required.
+window. Options and About open the same tabbed window at the relevant tab.
+Administrator access is not required.
 
 Development builds register the Windows 11 integration as a loose sparse package.
 Public release packages will need the same sparse package signed during release

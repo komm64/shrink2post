@@ -1,7 +1,14 @@
 using System.Diagnostics;
 using Shrink2Post.Core;
+using Shrink2Post.Shell;
 
 namespace Shrink2Post.UI;
+
+internal enum AboutFormTab
+{
+    Options,
+    About,
+}
 
 internal sealed class AboutForm : Form
 {
@@ -9,15 +16,35 @@ internal sealed class AboutForm : Form
     private const string KofiUrl = "https://ko-fi.com/komm64";
     private const string GitHubSponsorsUrl = "https://github.com/sponsors/komm64";
     private readonly SupporterData _supporters;
+    private readonly AboutFormTab _initialTab;
+    private readonly CheckBox _xPremium = new()
+    {
+        Text = "I have X Premium",
+        AutoSize = true,
+    };
+    private readonly Button _saveButton = new()
+    {
+        Text = "Save",
+        AutoSize = true,
+        Padding = new Padding(10, 2, 10, 2),
+        Margin = new Padding(8, 0, 0, 0),
+    };
+    private Button _closeButton = null!;
 
-    public AboutForm() : this(SupporterCatalog.Load())
+    public AboutForm(AboutFormTab initialTab = AboutFormTab.About)
+        : this(SupporterCatalog.Load(), initialTab)
     {
     }
 
-    internal AboutForm(SupporterData supporters)
+    internal AboutForm(
+        SupporterData supporters,
+        AboutFormTab initialTab = AboutFormTab.About)
     {
         _supporters = supporters;
-        Text = "About Shrink2Post";
+        _initialTab = initialTab;
+        _xPremium.Checked = AppSettings.HasXPremium;
+
+        Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         ClientSize = new Size(650, 590);
@@ -46,12 +73,65 @@ internal sealed class AboutForm : Form
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 0, 12),
         };
-        tabs.TabPages.Add(BuildAboutPage());
+        TabPage optionsPage = BuildOptionsPage();
+        TabPage aboutPage = BuildAboutPage();
+        tabs.TabPages.Add(optionsPage);
+        tabs.TabPages.Add(aboutPage);
         tabs.TabPages.Add(BuildLibrariesPage());
+        tabs.SelectedTab = _initialTab == AboutFormTab.Options
+            ? optionsPage
+            : aboutPage;
+        tabs.SelectedIndexChanged += (_, _) =>
+            UpdateButtons(tabs.SelectedTab == optionsPage);
+
         root.Controls.Add(tabs);
         root.Controls.Add(BuildButtonRow());
 
         Controls.Add(root);
+        UpdateButtons(tabs.SelectedTab == optionsPage);
+    }
+
+    private TabPage BuildOptionsPage()
+    {
+        var page = new TabPage("Options")
+        {
+            Padding = new Padding(18),
+        };
+        var content = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4,
+        };
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        content.Controls.Add(new Label
+        {
+            Text = "Posting services",
+            AutoSize = true,
+            Font = new Font(Font, FontStyle.Bold),
+            Margin = new Padding(0, 0, 0, 14),
+        });
+
+        _xPremium.Margin = new Padding(0, 0, 0, 8);
+        content.Controls.Add(_xPremium);
+        content.Controls.Add(new Label
+        {
+            Text = "Uses X Premium's upload limits. The X command stays available "
+                + "to convert unsupported files such as WebM into a post-ready MP4.",
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(24, 0, 0, 0),
+        });
+        content.Controls.Add(new Panel { Dock = DockStyle.Fill });
+
+        page.Controls.Add(content);
+        return page;
     }
 
     private TabPage BuildAboutPage()
@@ -181,16 +261,16 @@ internal sealed class AboutForm : Form
 
     private Control BuildButtonRow()
     {
-        var row = new TableLayoutPanel
+        var row = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
             AutoSize = true,
-            ColumnCount = 1,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
             Margin = Padding.Empty,
         };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        var closeButton = new Button
+        _closeButton = new Button
         {
             Text = "Close",
             AutoSize = true,
@@ -198,13 +278,39 @@ internal sealed class AboutForm : Form
             Padding = new Padding(10, 2, 10, 2),
             Margin = Padding.Empty,
         };
-        closeButton.Click += (_, _) => Close();
-        closeButton.Anchor = AnchorStyles.Right;
-        row.Controls.Add(closeButton, 0, 0);
+        _closeButton.Click += (_, _) => Close();
+        _saveButton.Click += (_, _) => SaveOptions();
+        row.Controls.Add(_saveButton);
+        row.Controls.Add(_closeButton);
 
-        AcceptButton = closeButton;
-        CancelButton = closeButton;
+        CancelButton = _closeButton;
         return row;
+    }
+
+    private void UpdateButtons(bool optionsSelected)
+    {
+        _saveButton.Visible = optionsSelected;
+        AcceptButton = optionsSelected ? _saveButton : _closeButton;
+    }
+
+    private void SaveOptions()
+    {
+        try
+        {
+            AppSettings.HasXPremium = _xPremium.Checked;
+            ShellIntegration.RefreshClassicMenu(Application.ExecutablePath);
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                this,
+                exception.Message,
+                "Shrink2Post",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
     }
 
     private Control BuildDonateButtons()
