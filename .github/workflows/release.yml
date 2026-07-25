@@ -45,6 +45,9 @@ jobs:
               throw "Release $tag is already published."
             }
           }
+          else {
+            $global:LASTEXITCODE = 0
+          }
 
           "RELEASE_VERSION=$env:VERSION_INPUT" >> $env:GITHUB_ENV
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
@@ -75,6 +78,7 @@ jobs:
             throw 'A stable release exists, but Velopack could not download it.'
           }
 
+          $global:LASTEXITCODE = 0
           Write-Host 'No previous stable release; building the first release.'
           "directory=" >> $env:GITHUB_OUTPUT
 
