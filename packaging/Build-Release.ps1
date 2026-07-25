@@ -18,6 +18,12 @@ Set-StrictMode -Version Latest
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $artifactsRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts'))
+$releaseNotesPath = Join-Path $repoRoot 'docs\release-notes.md'
+$releaseNotes = Get-Content -LiteralPath $releaseNotesPath -Raw
+if ($releaseNotes -notmatch "^# Shrink2Post $([regex]::Escape($Version))(\r?\n|$)") {
+    throw "docs/release-notes.md must start with '# Shrink2Post $Version'."
+}
+
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $artifactsRoot "release-$Version"
 }
@@ -266,7 +272,7 @@ if (-not $SkipVelopack) {
         '--icon',
         (Join-Path $repoRoot 'assets\Shrink2Post.ico'),
         '--releaseNotes',
-        (Join-Path $repoRoot 'docs\release-notes.md'),
+        $releaseNotesPath,
         '--instLicense',
         (Join-Path $repoRoot 'LICENSE'),
         '--instReadme',

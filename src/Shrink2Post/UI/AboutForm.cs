@@ -262,7 +262,8 @@ internal sealed class AboutForm : Form
                 FFmpeg and ffprobe
                 Video and audio probing, transcoding, filtering, and muxing.
                 https://ffmpeg.org/
-                Windows development builds: Gyan.dev essentials build, GPLv3.
+                Release and Windows development builds:
+                Gyan.dev essentials build, GPLv3.
 
                 libx264
                 H.264 video encoder used through FFmpeg.

@@ -84,4 +84,4 @@ authoritative `k64-supporters` repository before releases.
 
 Shrink2Post is available under the [MIT License](LICENSE). The bundled FFmpeg
 build is GPLv3 software; see [third-party notices](THIRD_PARTY_NOTICES.md) and
-the corresponding source archive attached to each GitHub Release.
+the FFmpeg source archive attached to each GitHub Release.

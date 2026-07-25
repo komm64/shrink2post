@@ -7,11 +7,12 @@ publishes a release automatically.
 
 1. Re-check every source and test in
    `docs/video-platform-release-checklist.md`.
-2. Refresh `data/supporters.json`.
-3. Run the `release candidate` workflow with an `x.y.z` version.
-4. Download its candidate artifact and install the exact
+2. Update `docs/release-notes.md` so its heading contains the release version.
+3. Refresh `data/supporters.json`.
+4. Run the `release candidate` workflow with an `x.y.z` version.
+5. Download its candidate artifact and install the exact
    `Shrink2Post-win-Setup.exe`.
-5. Test the Windows 11 and classic Explorer submenus, clipboard output, an
+6. Test the Windows 11 and classic Explorer submenus, clipboard output, an
    update from the previous stable version, and uninstall.
 
 The workflow downloads the latest stable Velopack package before packing, so
