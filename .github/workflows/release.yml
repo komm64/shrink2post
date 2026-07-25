@@ -1,0 +1,139 @@
+name: release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SemVer version without the v prefix (for example, 0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    env:
+      VERSION_INPUT: ${{ inputs.version }}
+      VPK_REPO_URL: https://github.com/${{ github.repository }}
+      VPK_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Validate release request
+        shell: pwsh
+        run: |
+          if ($env:VERSION_INPUT -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'version must use x.y.z SemVer syntax'
+          }
+
+          $tag = "v$env:VERSION_INPUT"
+          $existing = gh release view $tag --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            $isDraft = $existing | ConvertFrom-Json
+            if (-not $isDraft.isDraft) {
+              throw "Release $tag is already published."
+            }
+          }
+
+          "RELEASE_VERSION=$env:VERSION_INPUT" >> $env:GITHUB_ENV
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Restore pinned release tools
+        run: dotnet tool restore
+
+      - name: Download previous stable release
+        id: previous
+        shell: pwsh
+        run: |
+          $previous = Join-Path $PWD 'artifacts\previous-releases'
+          New-Item -ItemType Directory -Force -Path $previous | Out-Null
+
+          dotnet tool run vpk -- download github --outputDir $previous
+          if ($LASTEXITCODE -eq 0) {
+            "directory=$previous" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+
+          gh api "repos/$env:GITHUB_REPOSITORY" --silent
+          if ($LASTEXITCODE -ne 0) {
+            throw 'GitHub repository access failed.'
+          }
+
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --silent 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            throw 'A stable release exists, but Velopack could not download it.'
+          }
+
+          Write-Host 'No previous stable release; building the first release.'
+          "directory=" >> $env:GITHUB_OUTPUT
+
+      - name: Build installer and update packages
+        shell: pwsh
+        run: |
+          $arguments = @{
+            Version = $env:RELEASE_VERSION
+            IncludeFfmpegSource = $true
+          }
+          $previous = '${{ steps.previous.outputs.directory }}'
+          if (-not [string]::IsNullOrWhiteSpace($previous)) {
+            $arguments.PreviousReleasesDirectory = $previous
+          }
+
+          .\packaging\Build-Release.ps1 @arguments
+
+      - name: Upload candidate for installation testing
+        uses: actions/upload-artifact@v7
+        with:
+          name: Shrink2Post-${{ env.RELEASE_VERSION }}-candidate
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            artifacts/release-${{ env.RELEASE_VERSION }}/releases/Shrink2Post-${{ env.RELEASE_VERSION }}-full.nupkg
+            artifacts/release-${{ env.RELEASE_VERSION }}/releases/Shrink2Post-${{ env.RELEASE_VERSION }}-delta.nupkg
+            artifacts/release-${{ env.RELEASE_VERSION }}/releases/Shrink2Post-win-Setup.exe
+            artifacts/release-${{ env.RELEASE_VERSION }}/releases/RELEASES
+            artifacts/release-${{ env.RELEASE_VERSION }}/releases/releases.win.json
+            artifacts/release-${{ env.RELEASE_VERSION }}/release-assets/*
+
+      - name: Create or update draft GitHub Release
+        shell: pwsh
+        run: |
+          $releases = Join-Path $PWD "artifacts\release-$env:RELEASE_VERSION\releases"
+          dotnet tool run vpk -- upload github `
+            --outputDir $releases `
+            --tag $env:RELEASE_TAG `
+            --releaseName "Shrink2Post $env:RELEASE_VERSION" `
+            --targetCommitish $env:GITHUB_SHA `
+            --merge true
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Velopack release upload failed.'
+          }
+
+          $assets = Join-Path $PWD "artifacts\release-$env:RELEASE_VERSION\release-assets"
+          Get-ChildItem -LiteralPath $assets -File | ForEach-Object {
+            gh release upload $env:RELEASE_TAG $_.FullName --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not upload $($_.Name)."
+            }
+          }
+
+          $release = gh release view $env:RELEASE_TAG --json isDraft | ConvertFrom-Json
+          if (-not $release.isDraft) {
+            throw 'Safety check failed: release is not a draft.'
+          }
+
+          gh release edit $env:RELEASE_TAG `
+            --draft `
+            --title "Shrink2Post $env:RELEASE_VERSION" `
+            --notes-file .\docs\release-notes.md

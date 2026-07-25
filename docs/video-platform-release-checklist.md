@@ -62,3 +62,10 @@ three-minute Shorts source before a coordinated Shrink2Post/Tutti release.
 - [ ] Run the Tutti clipboard-paste preview flow above.
 - [ ] Install the exact CI artifact intended for release and re-check the
       primary and classic Explorer submenus.
+- [ ] Upgrade an installed previous release with the candidate delta; verify
+      the Explorer package and classic menu are restored.
+- [ ] Confirm Shrink2Post has no resident process, service, scheduled task, or
+      startup entry after processing and updating.
+- [ ] Confirm the Setup executable has a `Valid` Authenticode signature.
+- [ ] Confirm the GitHub Release is still a draft until the repository is
+      public and the exact installer has passed the checks above.

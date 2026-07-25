@@ -135,6 +135,32 @@ Require(
         CompatibilityProfile.PostSafeMp4),
     "HE-AAC audio must be converted to AAC-LC.");
 
+var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
+Require(
+    UpdatePolicy.ShouldCheck(
+        enabled: true,
+        lastSuccessfulCheckUtc: null,
+        updateCheckTime),
+    "Updates must be checked after the first post action.");
+Require(
+    !UpdatePolicy.ShouldCheck(
+        enabled: false,
+        lastSuccessfulCheckUtc: null,
+        updateCheckTime),
+    "Disabled updates must never be checked.");
+Require(
+    !UpdatePolicy.ShouldCheck(
+        enabled: true,
+        lastSuccessfulCheckUtc: updateCheckTime.AddHours(-23),
+        updateCheckTime),
+    "Repeated post actions must not check more than once a day.");
+Require(
+    UpdatePolicy.ShouldCheck(
+        enabled: true,
+        lastSuccessfulCheckUtc: updateCheckTime.AddDays(-1),
+        updateCheckTime),
+    "A post action must check again after one day.");
+
 Console.WriteLine("Shrink2Post smoke tests passed.");
 
 static VideoPreset GetPreset(string id, bool hasXPremium) =>

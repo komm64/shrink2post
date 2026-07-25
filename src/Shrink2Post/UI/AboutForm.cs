@@ -22,6 +22,11 @@ internal sealed class AboutForm : Form
         Text = "I have X Premium",
         AutoSize = true,
     };
+    private readonly CheckBox _automaticUpdates = new()
+    {
+        Text = "Check for updates when I shrink a video",
+        AutoSize = true,
+    };
     private readonly Button _saveButton = new()
     {
         Text = "Save",
@@ -43,6 +48,7 @@ internal sealed class AboutForm : Form
         _supporters = supporters;
         _initialTab = initialTab;
         _xPremium.Checked = AppSettings.HasXPremium;
+        _automaticUpdates.Checked = AppSettings.AutomaticUpdatesEnabled;
 
         Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterParent;
@@ -101,12 +107,14 @@ internal sealed class AboutForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 8,
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int row = 0; row < 7; row++)
+        {
+            content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        }
+
         content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         content.Controls.Add(new Label
@@ -123,6 +131,33 @@ internal sealed class AboutForm : Form
         {
             Text = "Uses X Premium's upload limits. The X command stays available "
                 + "to convert unsupported files such as WebM into a post-ready MP4.",
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(24, 0, 0, 0),
+        });
+
+        content.Controls.Add(new Panel
+        {
+            Height = 1,
+            Dock = DockStyle.Top,
+            BackColor = SystemColors.ControlDark,
+            Margin = new Padding(0, 24, 0, 18),
+        });
+        content.Controls.Add(new Label
+        {
+            Text = "Updates",
+            AutoSize = true,
+            Font = new Font(Font, FontStyle.Bold),
+            Margin = new Padding(0, 0, 0, 14),
+        });
+
+        _automaticUpdates.Margin = new Padding(0, 0, 0, 8);
+        content.Controls.Add(_automaticUpdates);
+        content.Controls.Add(new Label
+        {
+            Text = "Checks at most once a day, only after you start a post action. "
+                + "Shrink2Post never runs in the background while idle.",
             AutoSize = true,
             MaximumSize = new Size(560, 0),
             ForeColor = SystemColors.GrayText,
@@ -245,7 +280,10 @@ internal sealed class AboutForm : Form
                 https://github.com/microsoft/CsWinRT
                 Licensed under the MIT License.
 
-                Shrink2Post has no third-party NuGet runtime dependencies.
+                Velopack
+                Installer and automatic update framework.
+                https://velopack.io/
+                Licensed under the MIT License.
                 """,
         };
         credits.LinkClicked += (_, eventArgs) =>
@@ -298,6 +336,7 @@ internal sealed class AboutForm : Form
         try
         {
             AppSettings.HasXPremium = _xPremium.Checked;
+            AppSettings.AutomaticUpdatesEnabled = _automaticUpdates.Checked;
             ShellIntegration.RefreshClassicMenu(Application.ExecutablePath);
             DialogResult = DialogResult.OK;
             Close();

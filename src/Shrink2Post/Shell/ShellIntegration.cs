@@ -36,6 +36,34 @@ internal static class ShellIntegration
 
     public static void Install(string executablePath)
     {
+        InstallCore(executablePath);
+        AppSettings.ExplorerMenuEnabled = true;
+    }
+
+    public static void Uninstall()
+    {
+        UninstallCore();
+        AppSettings.ExplorerMenuEnabled = false;
+    }
+
+    public static void PrepareForUpdate()
+    {
+        if (AppSettings.ExplorerMenuEnabled && SupportsModernContextMenu())
+        {
+            RemoveModernPackage();
+        }
+    }
+
+    public static void RestoreAfterUpdate(string executablePath)
+    {
+        if (AppSettings.ExplorerMenuEnabled)
+        {
+            InstallCore(executablePath);
+        }
+    }
+
+    private static void InstallCore(string executablePath)
+    {
         if (SupportsModernContextMenu())
         {
             InstallModernPackage(executablePath);
@@ -45,7 +73,7 @@ internal static class ShellIntegration
         NotifyShell();
     }
 
-    public static void Uninstall()
+    private static void UninstallCore()
     {
         if (SupportsModernContextMenu())
         {

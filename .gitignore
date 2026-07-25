@@ -7,6 +7,22 @@ tmp/
 .idea/
 *.user
 *.suo
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.snk
+releases/
+Releases/
+*.msix
+*.msixbundle
+*.appinstaller
+*.nupkg
 
 # Optional local FFmpeg binaries
 tools/

@@ -12,6 +12,7 @@ internal sealed class MainForm : Form
     private readonly Button _contextMenuButton = new();
     private readonly Label _status = new();
     private readonly VideoProcessor _processor = new();
+    private readonly AppUpdateService _updates = new();
     private CancellationTokenSource? _processingCancellation;
 
     public MainForm(string? inputPath)
@@ -39,7 +40,11 @@ internal sealed class MainForm : Form
 
         DragEnter += OnDragEnter;
         DragDrop += OnDragDrop;
-        FormClosing += (_, _) => _processingCancellation?.Cancel();
+        FormClosing += (_, _) =>
+        {
+            _processingCancellation?.Cancel();
+            _updates.QueueUpdateForExit();
+        };
     }
 
     private void BuildLayout()
@@ -210,6 +215,7 @@ internal sealed class MainForm : Form
 
         SetBusy(true);
         _processingCancellation = new CancellationTokenSource();
+        _ = _updates.TriggerFromPostActionAsync();
 
         try
         {

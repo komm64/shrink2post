@@ -6,7 +6,7 @@ Right-click. Shrink. Paste.
 
 Shrink2Post is a small Windows utility for making videos ready to post. It processes videos locally and copies the resulting file to the clipboard; it never uploads anything.
 
-## First prototype
+## Features
 
 - Discord preset targeting a file size below 10 MB
 - X preset using standard or Premium limits and converting unsupported formats
@@ -22,8 +22,21 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Shared MP4/H.264/AAC compatibility checks across every preset
 - Tabbed Options/About window for X Premium limits, supporter credits, donation
   links, and library notices
+- Automatic updates checked only after a post action, at most once per day
 
-## Requirements
+## Install
+
+Download `Shrink2Post-win-Setup.exe` from
+[GitHub Releases](https://github.com/komm64/shrink2post/releases). The installer
+adds the Explorer submenu for the current Windows user; administrator access is
+not required.
+
+Shrink2Post does not run in the background. There is no tray process, service,
+scheduled task, or startup entry. If automatic updates are enabled, selecting a
+post action may start one asynchronous GitHub Release check. A downloaded update
+is applied after Shrink2Post exits.
+
+## Development requirements
 
 - Windows 10 or later
 - [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0)
@@ -46,18 +59,19 @@ dotnet build .\src\Shrink2Post\Shrink2Post.csproj
 dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 ```
 
-Use **Add Explorer menu** in the app to register the command for the current user.
-Right-click a video, select **Shrink2Post** in the primary Windows 11 context menu,
-and choose a preset from its submenu. Processing starts immediately and the
-resulting file is copied to the clipboard. A compatible classic submenu remains
-available under **Show more options** and on Windows 10. The submenu also provides
-**Options…** after a separator; About remains available from Options and the main
-window. Options and About open the same tabbed window at the relevant tab.
-Administrator access is not required.
+Use **Add Explorer menu** in a development build to register the command for the
+current user. Right-click a video, select **Shrink2Post** in the primary Windows
+11 context menu, and choose a preset from its submenu. Processing starts
+immediately and the resulting file is copied to the clipboard. A compatible
+classic submenu remains available under **Show more options** and on Windows 10.
+The submenu also provides **Options…** after a separator; About remains available
+from Options and the main window. Options and About open the same tabbed window
+at the relevant tab.
 
-Development builds register the Windows 11 integration as a loose sparse package.
-Public release packages will need the same sparse package signed during release
-packaging.
+Development builds register the Windows 11 integration as a loose sparse
+package. Release builds package the same extension with Velopack. See
+[the release procedure](docs/releasing.md) for packaging, signing, and public
+release gates.
 
 Before release, review the live platform sources and run
 [the video platform checklist](docs/video-platform-release-checklist.md).
@@ -66,6 +80,8 @@ The About window displays the same supporter snapshot and ordering used by
 pixtube's `k64_supporters` integration. Refresh `data/supporters.json` from the
 authoritative `k64-supporters` repository before releases.
 
-## Status
+## License
 
-Early prototype. Presets and output behavior may change.
+Shrink2Post is available under the [MIT License](LICENSE). The bundled FFmpeg
+build is GPLv3 software; see [third-party notices](THIRD_PARTY_NOTICES.md) and
+the corresponding source archive attached to each GitHub Release.

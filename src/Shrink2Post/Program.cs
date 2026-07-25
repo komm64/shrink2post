@@ -1,6 +1,7 @@
 using Shrink2Post.Core;
 using Shrink2Post.Shell;
 using Shrink2Post.UI;
+using Velopack;
 
 namespace Shrink2Post;
 
@@ -9,6 +10,20 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        VelopackApp.Build()
+            .OnAfterInstallFastCallback(
+                _ => TryRunVelopackHook(
+                    () => ShellIntegration.Install(Application.ExecutablePath)))
+            .OnBeforeUpdateFastCallback(
+                _ => TryRunVelopackHook(ShellIntegration.PrepareForUpdate))
+            .OnAfterUpdateFastCallback(
+                _ => TryRunVelopackHook(
+                    () => ShellIntegration.RestoreAfterUpdate(
+                        Application.ExecutablePath)))
+            .OnBeforeUninstallFastCallback(
+                _ => TryRunVelopackHook(ShellIntegration.Uninstall))
+            .Run();
+
         ApplicationConfiguration.Initialize();
 
         if (args.Length > 0
@@ -58,6 +73,18 @@ internal static class Program
 
         string? initialInputPath = args.FirstOrDefault(File.Exists);
         Application.Run(new MainForm(initialInputPath));
+    }
+
+    private static void TryRunVelopackHook(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch
+        {
+            // Installation and updates must remain recoverable from the main UI.
+        }
     }
 
     private static bool TryGetQuickProcessRequest(

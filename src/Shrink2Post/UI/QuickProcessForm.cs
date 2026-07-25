@@ -7,6 +7,7 @@ internal sealed class QuickProcessForm : Form
     private readonly string _inputPath;
     private readonly VideoPreset _preset;
     private readonly VideoProcessor _processor = new();
+    private readonly AppUpdateService _updates = new();
     private readonly Label _status = new();
     private readonly ProgressBar _progress = new();
     private readonly CancellationTokenSource _cancellation = new();
@@ -83,6 +84,8 @@ internal sealed class QuickProcessForm : Form
 
     private async Task ProcessAsync()
     {
+        Task updateTask = _updates.TriggerFromPostActionAsync();
+
         try
         {
             string outputPath = await _processor.ProcessAsync(
@@ -98,6 +101,14 @@ internal sealed class QuickProcessForm : Form
 
             await Task.Delay(1_200);
             _completed = true;
+
+            if (!updateTask.IsCompleted)
+            {
+                Hide();
+            }
+
+            await updateTask;
+            _updates.QueueUpdateForExit();
             Close();
         }
         catch (OperationCanceledException)

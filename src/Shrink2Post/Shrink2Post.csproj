@@ -17,6 +17,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\tools\*.exe"
           Link="tools\%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
