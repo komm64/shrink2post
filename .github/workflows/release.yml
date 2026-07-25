@@ -39,12 +39,15 @@ jobs:
           }
 
           $tag = "v$env:VERSION_INPUT"
+          $replaceDraft = $false
           $existing = gh release view $tag --json isDraft 2>$null
           if ($LASTEXITCODE -eq 0) {
             $isDraft = $existing | ConvertFrom-Json
             if (-not $isDraft.isDraft) {
               throw "Release $tag is already published."
             }
+
+            $replaceDraft = $true
           }
           else {
             $global:LASTEXITCODE = 0
@@ -52,6 +55,7 @@ jobs:
 
           "RELEASE_VERSION=$env:VERSION_INPUT" >> $env:GITHUB_ENV
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          "REPLACE_DRAFT=$replaceDraft" >> $env:GITHUB_ENV
 
       - name: Restore pinned release tools
         run: dotnet tool restore
@@ -121,14 +125,20 @@ jobs:
         shell: pwsh
         run: |
           $releases = Join-Path $PWD "artifacts\release-$env:RELEASE_VERSION\releases"
+          if ($env:REPLACE_DRAFT -eq 'true') {
+            gh release delete $env:RELEASE_TAG --yes
+            if ($LASTEXITCODE -ne 0) {
+              throw 'Could not replace the existing draft Release.'
+            }
+          }
+
           dotnet tool run vpk -- upload github `
             --outputDir $releases `
             --repoUrl $env:VPK_REPO_URL `
             --token $env:VPK_TOKEN `
             --tag $env:RELEASE_TAG `
             --releaseName "Shrink2Post $env:RELEASE_VERSION" `
-            --targetCommitish $env:GITHUB_SHA `
-            --merge true
+            --targetCommitish $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) {
             throw 'Velopack release upload failed.'
           }
