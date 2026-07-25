@@ -219,14 +219,15 @@ internal sealed class MainForm : Form
 
         try
         {
-            string outputPath = await _processor.ProcessAsync(
+            using VideoProcessResult result = await _processor.ProcessAsync(
                 _inputPath.Text,
                 selectedPreset,
                 _processingCancellation.Token);
+            string outputPath = result.Path;
             ClipboardFiles.Copy(outputPath);
 
             double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
-            _status.Text = $"Copied {Path.GetFileName(outputPath)} ({sizeMb:0.0} MB)";
+            _status.Text = $"Copied to clipboard ({sizeMb:0.0} MB)";
         }
         catch (OperationCanceledException)
         {

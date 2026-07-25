@@ -19,7 +19,7 @@ internal sealed class AboutForm : Form
     private readonly AboutFormTab _initialTab;
     private readonly CheckBox _xPremium = new()
     {
-        Text = "I have X Premium",
+        Text = "Use X Premium upload limits",
         AutoSize = true,
     };
     private readonly CheckBox _automaticUpdates = new()
@@ -35,6 +35,12 @@ internal sealed class AboutForm : Form
         Margin = new Padding(8, 0, 0, 0),
     };
     private Button _closeButton = null!;
+    private readonly Label _cachePath = new()
+    {
+        AutoSize = true,
+        MaximumSize = new Size(560, 0),
+        ForeColor = SystemColors.GrayText,
+    };
 
     public AboutForm(AboutFormTab initialTab = AboutFormTab.About)
         : this(SupporterCatalog.Load(), initialTab)
@@ -107,10 +113,10 @@ internal sealed class AboutForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 8,
+            RowCount = 13,
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 7; row++)
+        for (int row = 0; row < 12; row++)
         {
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
@@ -162,6 +168,59 @@ internal sealed class AboutForm : Form
             MaximumSize = new Size(560, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(24, 0, 0, 0),
+        });
+
+        content.Controls.Add(new Panel
+        {
+            Height = 1,
+            Dock = DockStyle.Top,
+            BackColor = SystemColors.ControlDark,
+            Margin = new Padding(0, 24, 0, 18),
+        });
+        content.Controls.Add(new Label
+        {
+            Text = "Output cache",
+            AutoSize = true,
+            Font = new Font(Font, FontStyle.Bold),
+            Margin = new Padding(0, 0, 0, 10),
+        });
+
+        _cachePath.Text = OutputCache.Default.RootPath;
+        _cachePath.Margin = new Padding(0, 0, 0, 10);
+        content.Controls.Add(_cachePath);
+
+        var cacheButtons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        var openCacheButton = new Button
+        {
+            Text = "Open cache folder",
+            AutoSize = true,
+            Margin = new Padding(0, 0, 8, 0),
+        };
+        openCacheButton.Click += (_, _) => OpenCacheFolder();
+        var clearCacheButton = new Button
+        {
+            Text = "Clear cache",
+            AutoSize = true,
+            Margin = Padding.Empty,
+        };
+        clearCacheButton.Click += (_, _) => ClearCache();
+        cacheButtons.Controls.Add(openCacheButton);
+        cacheButtons.Controls.Add(clearCacheButton);
+        content.Controls.Add(cacheButtons);
+        content.Controls.Add(new Label
+        {
+            Text = "Converted videos stay here so clipboard paste keeps working. "
+                + "Clear them manually when they are no longer needed.",
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(0, 0, 0, 0),
         });
         content.Controls.Add(new Panel { Dock = DockStyle.Fill });
 
@@ -346,6 +405,68 @@ internal sealed class AboutForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
+    }
+
+    private void OpenCacheFolder()
+    {
+        try
+        {
+            OutputCache.Default.EnsureCreated();
+            Process.Start(new ProcessStartInfo(OutputCache.Default.RootPath)
+            {
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception exception)
+        {
+            ShowCacheError(exception);
+        }
+    }
+
+    private void ClearCache()
+    {
+        DialogResult confirmation = MessageBox.Show(
+            this,
+            "Delete every Shrink2Post-generated video in this cache?\n\n"
+                + $"{OutputCache.Default.RootPath}\n\n"
+                + "Files currently copied to the clipboard may stop pasting. "
+                + "Unrecognized files or folders will never be deleted.",
+            "Clear Shrink2Post cache",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        if (confirmation != DialogResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            CacheClearResult result = OutputCache.Default.Clear();
+            string size = $"{result.TotalBytes / 1_000_000d:0.0} MB";
+            MessageBox.Show(
+                this,
+                result.FileCount == 0
+                    ? "The Shrink2Post cache is already empty."
+                    : $"Deleted {result.FileCount} cached video(s), {size}.",
+                "Shrink2Post",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+        catch (Exception exception)
+        {
+            ShowCacheError(exception);
+        }
+    }
+
+    private void ShowCacheError(Exception exception)
+    {
+        MessageBox.Show(
+            this,
+            exception.Message,
+            "Shrink2Post cache",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
     }
 
     private Control BuildDonateButtons()

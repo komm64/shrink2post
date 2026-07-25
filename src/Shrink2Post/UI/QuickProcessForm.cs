@@ -88,10 +88,11 @@ internal sealed class QuickProcessForm : Form
 
         try
         {
-            string outputPath = await _processor.ProcessAsync(
+            using VideoProcessResult result = await _processor.ProcessAsync(
                 _inputPath,
                 _preset,
                 _cancellation.Token);
+            string outputPath = result.Path;
             ClipboardFiles.Copy(outputPath);
 
             double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;

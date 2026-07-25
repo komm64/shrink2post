@@ -13,7 +13,7 @@ internal sealed class VideoProcessor
 
     public event Action<string>? StatusChanged;
 
-    public async Task<string> ProcessAsync(
+    public async Task<VideoProcessResult> ProcessAsync(
         string inputPath,
         VideoPreset preset,
         CancellationToken cancellationToken)
@@ -46,17 +46,21 @@ internal sealed class VideoProcessor
         {
             StatusChanged?.Invoke(
                 "Already within the size and format limits; using the original…");
-            return inputPath;
+            return new VideoProcessResult(inputPath);
         }
 
         StatusChanged?.Invoke("Choosing the fastest available encoder…");
         VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
                 tools.FfmpegPath,
                 cancellationToken);
-        string outputPath = OutputPathBuilder.Create(inputPath, preset.OutputSuffix);
+        IDisposable cacheLease = OutputCache.Default.AcquireUsageLease();
+        string? outputPath = null;
 
         try
         {
+            outputPath = OutputCache.Default.CreateOutputPath(
+                inputPath,
+                preset.OutputSuffix);
             if (preset.TargetBytes is long targetBytes)
             {
                 long encodingTargetBytes = alreadyWithinSizeLimit
@@ -104,11 +108,16 @@ internal sealed class VideoProcessor
                     + "format requirements.");
             }
 
-            return outputPath;
+            return new VideoProcessResult(outputPath, cacheLease);
         }
         catch
         {
-            TryDelete(outputPath);
+            if (outputPath is not null)
+            {
+                OutputCache.Default.TryDeleteGeneratedFile(outputPath);
+            }
+
+            cacheLease.Dispose();
             throw;
         }
     }
@@ -156,7 +165,7 @@ internal sealed class VideoProcessor
                 + "at the minimum supported bitrate.");
         }
 
-        TryDelete(outputPath);
+        OutputCache.Default.TryDeleteGeneratedFile(outputPath);
         StatusChanged?.Invoke("Fine-tuning the file size…");
         await EncodeToBitrateAsync(
             ffmpegPath,
@@ -374,25 +383,6 @@ internal sealed class VideoProcessor
                 "-fpsmax",
                 maximumFramesPerSecond.ToString(CultureInfo.InvariantCulture),
             ]);
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-            // Preserve the original failure; a partial output can be deleted manually.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Preserve the original failure; a partial output can be deleted manually.
         }
     }
 

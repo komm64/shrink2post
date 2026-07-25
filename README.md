@@ -22,6 +22,7 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Shared MP4/H.264/AAC compatibility checks across every preset
 - Tabbed Options/About window for X Premium limits, supporter credits, donation
   links, and library notices
+- Dedicated per-user output cache with Open and Clear controls in Options
 - Automatic updates checked only after a post action, at most once per day
 
 ## Install
@@ -46,6 +47,9 @@ Explorer menu. These changes are shown by the installer before installation.
 Uninstall from **Windows Settings > Apps > Installed apps > Shrink2Post >
 Uninstall**. The uninstaller removes the application, shortcut, Explorer
 registrations, sparse package registration, and Shrink2Post's per-user settings.
+Converted videos in `%LOCALAPPDATA%\komm64\Shrink2Post\Cache` are retained so an
+uninstall cannot unexpectedly delete output files. Clear them from Options
+before uninstalling if they are no longer needed.
 
 ## Privacy
 

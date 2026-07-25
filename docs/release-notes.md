@@ -6,6 +6,7 @@ Initial public release.
 - Discord, X, Bluesky, Square, and Shorts presets
 - Hardware-accelerated encoding with an x264 fallback
 - Local-only processing and clipboard output
+- Dedicated output cache with Open and Clear controls in Options
 - Action-triggered automatic updates with no resident background process
 
 ## Code signing policy

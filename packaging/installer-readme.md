@@ -17,9 +17,15 @@ The per-user installation:
   Windows 11; and
 - stores Shrink2Post settings for the current Windows user.
 
+During use, converted videos are stored in
+`%LOCALAPPDATA%\komm64\Shrink2Post\Cache` so clipboard paste keeps working.
+Options can open or clear this cache.
+
 Uninstall from **Windows Settings > Apps > Installed apps > Shrink2Post >
 Uninstall**. The uninstaller removes the application, shortcut, Explorer
-registrations, sparse package registration, and Shrink2Post settings.
+registrations, sparse package registration, and Shrink2Post settings. Cached
+output videos are retained; clear them from Options first if they are no longer
+needed.
 
 Privacy policy:
 https://github.com/komm64/shrink2post/blob/main/PRIVACY.md

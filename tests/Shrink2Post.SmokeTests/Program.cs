@@ -161,6 +161,8 @@ Require(
         updateCheckTime),
     "A post action must check again after one day.");
 
+TestOutputCacheSafety();
+
 Console.WriteLine("Shrink2Post smoke tests passed.");
 
 static VideoPreset GetPreset(string id, bool hasXPremium) =>
@@ -188,4 +190,99 @@ static void RequireThrows(Action action, string message)
     }
 
     throw new InvalidOperationException(message);
+}
+
+static void TestOutputCacheSafety()
+{
+    string testAnchor = Path.Combine(
+        Path.GetTempPath(),
+        "Shrink2Post.SmokeTests",
+        Guid.NewGuid().ToString("N"));
+    string cacheRoot = Path.Combine(testAnchor, "komm64", "Shrink2Post", "Cache");
+    Directory.CreateDirectory(testAnchor);
+
+    try
+    {
+        var cache = new OutputCache(cacheRoot, testAnchor);
+        using (cache.AcquireUsageLease())
+        {
+            string generated = cache.CreateOutputPath(
+                @"C:\input\example video.webm",
+                "discord");
+            File.WriteAllText(generated, "generated");
+            Require(
+                Path.GetDirectoryName(generated) == cache.RootPath,
+                "Generated output must stay in the dedicated cache.");
+            RequireThrows(
+                () => cache.Clear(),
+                "Cache clearing must fail while a video operation holds a lease.");
+        }
+
+        CacheClearResult cleared = cache.Clear();
+        Require(cleared.FileCount == 1, "Cache clearing must delete generated videos.");
+
+        string protectedGenerated = cache.CreateOutputPath(
+            @"C:\input\protected.mp4",
+            "discord");
+        File.WriteAllText(protectedGenerated, "generated");
+        string foreignFile = Path.Combine(cache.RootPath, "do-not-delete.txt");
+        File.WriteAllText(foreignFile, "foreign");
+        RequireThrows(
+            () => cache.Clear(),
+            "An unrecognized cache entry must stop the entire clear operation.");
+        Require(
+            File.Exists(protectedGenerated) && File.Exists(foreignFile),
+            "Validation must finish before any cache file is deleted.");
+
+        File.Delete(foreignFile);
+        string foreignDirectory = Path.Combine(cache.RootPath, "foreign-folder");
+        Directory.CreateDirectory(foreignDirectory);
+        RequireThrows(
+            () => cache.Clear(),
+            "Cache clearing must never recurse into a directory.");
+        Require(
+            Directory.Exists(foreignDirectory) && File.Exists(protectedGenerated),
+            "Foreign directories and generated files must remain after refusal.");
+
+        Directory.Delete(foreignDirectory);
+        cache.Clear();
+
+        string markerProtected = cache.CreateOutputPath(
+            @"C:\input\marker-protected.mp4",
+            "discord");
+        File.WriteAllText(markerProtected, "generated");
+        string markerPath = Path.Combine(cache.RootPath, OutputCache.MarkerFileName);
+        File.SetAttributes(markerPath, FileAttributes.Normal);
+        File.WriteAllText(markerPath, "not owned");
+        RequireThrows(
+            () => cache.Clear(),
+            "An invalid ownership marker must stop cache clearing.");
+        Require(
+            File.Exists(markerProtected),
+            "No output may be deleted when the ownership marker is invalid.");
+
+        string outsideRoot = Path.Combine(
+            Path.GetDirectoryName(testAnchor)!,
+            "outside",
+            "komm64",
+            "Shrink2Post",
+            "Cache");
+        RequireThrows(
+            () => _ = new OutputCache(outsideRoot, testAnchor),
+            "The cache root must remain under its fixed safety anchor.");
+    }
+    finally
+    {
+        string normalized = Path.GetFullPath(testAnchor);
+        string expectedPrefix = Path.GetFullPath(Path.GetTempPath())
+            .TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar
+            + "Shrink2Post.SmokeTests"
+            + Path.DirectorySeparatorChar;
+        if (normalized.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase)
+            && Directory.Exists(normalized))
+        {
+            Directory.Delete(normalized, recursive: true);
+        }
+    }
 }

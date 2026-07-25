@@ -11,6 +11,12 @@ videos, filenames, file paths, clipboard contents, settings, or usage data.
 Shrink2Post has no telemetry, analytics, advertising, account system, or
 background resident process.
 
+Converted videos are stored under
+`%LOCALAPPDATA%\komm64\Shrink2Post\Cache` so clipboard paste continues to work
+after the conversion window closes. The user can open or clear this folder from
+Options. Cache clearing refuses to delete unrecognized entries or recurse into
+subdirectories.
+
 The output file is placed on the Windows clipboard. Other applications receive
 the file only when the user pastes it or otherwise gives those applications
 clipboard access.
@@ -44,7 +50,8 @@ installed application does not communicate with SignPath.
 
 Shrink2Post stores X Premium preference, automatic-update preference, Explorer
 menu state, and the last update-check time under the current user's Windows
-registry. Uninstalling Shrink2Post removes these settings.
+registry. Uninstalling Shrink2Post removes these settings but retains converted
+cache videos to avoid unexpectedly deleting output files.
 
 ## Changes
 
