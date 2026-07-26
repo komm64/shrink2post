@@ -118,6 +118,10 @@ Invoke-Native 'dotnet' @(
     (Join-Path $repoRoot 'tests\Shrink2Post.SmokeTests\Shrink2Post.SmokeTests.csproj')
 )
 Invoke-Native 'dotnet' @(
+    'restore',
+    (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj')
+)
+Invoke-Native 'dotnet' @(
     'build',
     (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj'),
     '--configuration',
