@@ -7,11 +7,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Shrink2Post</AssemblyName>
     <RootNamespace>Shrink2Post.Desktop</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Shrink2Post</Product>
     <Company>komm64</Company>
     <Authors>komm64</Authors>
-    <Description>Post-ready video compression for Linux and macOS.</Description>
+    <Description>Right-click video compression for social posts on Linux.</Description>
     <Copyright>Copyright © 2026 komm64</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PublishSingleFile>true</PublishSingleFile>

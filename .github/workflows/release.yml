@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: SemVer version without the v prefix (for example, 0.1.0)
+        description: SemVer version without the v prefix (for example, 0.2.0)
         required: true
         type: string
 
@@ -93,7 +93,13 @@ jobs:
 
           "directory=$previous" >> $env:GITHUB_OUTPUT
 
-      - name: Build installer and update packages
+      - name: Build Linux archives
+        shell: pwsh
+        run: >
+          .\packaging\Build-LinuxRelease.ps1
+          -Version $env:RELEASE_VERSION
+
+      - name: Build Windows installer and update packages
         shell: pwsh
         run: |
           $arguments = @{
@@ -120,6 +126,8 @@ jobs:
             artifacts/release-${{ env.RELEASE_VERSION }}/releases/RELEASES
             artifacts/release-${{ env.RELEASE_VERSION }}/releases/releases.win.json
             artifacts/release-${{ env.RELEASE_VERSION }}/release-assets/*
+            artifacts/linux-${{ env.RELEASE_VERSION }}/Shrink2Post-${{ env.RELEASE_VERSION }}-linux-x64.tar.gz
+            artifacts/linux-${{ env.RELEASE_VERSION }}/Shrink2Post-${{ env.RELEASE_VERSION }}-linux-arm64.tar.gz
 
       - name: Create or update draft GitHub Release
         shell: pwsh
@@ -150,6 +158,15 @@ jobs:
               throw "Could not upload $($_.Name)."
             }
           }
+
+          $linuxAssets = Join-Path $PWD "artifacts\linux-$env:RELEASE_VERSION"
+          Get-ChildItem -LiteralPath $linuxAssets -File -Filter '*.tar.gz' |
+            ForEach-Object {
+              gh release upload $env:RELEASE_TAG $_.FullName --clobber
+              if ($LASTEXITCODE -ne 0) {
+                throw "Could not upload $($_.Name)."
+              }
+            }
 
           $release = gh release view $env:RELEASE_TAG --json isDraft | ConvertFrom-Json
           if (-not $release.isDraft) {

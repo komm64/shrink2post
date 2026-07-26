@@ -4,7 +4,10 @@ Right-click. Shrink. Paste.
 
 <img src="assets/shrink2post-logo.png" alt="Shrink2Post logo" width="420">
 
-Shrink2Post is a small Windows utility for making videos ready to post. It processes videos locally and copies the resulting file to the clipboard; it never uploads anything.
+Shrink2Post is a small Windows and Linux utility for making videos ready to
+post. Choose a target from the video right-click menu and Shrink2Post
+compresses or converts the file locally, then copies the result to the
+clipboard. Nothing is uploaded.
 
 ## Features
 
@@ -13,11 +16,12 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Bluesky preset targeting 300 MB, 3 minutes, and at most 30 fps
 - Square 1:1 output with a blurred background
 - Vertical 9:16 Shorts output with a blurred background and 3-minute limit
-- One-click Windows Explorer action: compress below 10 MB and copy
-- Native Windows 11 submenu in the primary context menu
+- One-click right-click actions: choose a target, process, and copy
+- Native Windows 11 submenu in the primary Explorer context menu, with Windows
+  10 and classic-menu support
 - Linux video right-click submenus for Dolphin, Thunar, PCManFM, Nautilus,
-  Nemo, Caja, and Pantheon Files, with file-manager script and conditional
-  Open With fallbacks
+  Nemo, Caja, and Pantheon Files, with script and conditional Open With
+  fallbacks for other file managers
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
@@ -30,10 +34,44 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 
 ## Install
 
-Download `Shrink2Post-win-Setup.exe` from
-[GitHub Releases](https://github.com/komm64/shrink2post/releases). The installer
-adds the Explorer submenu for the current Windows user; administrator access is
-not required.
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-win-Setup.exe)
+[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-0.2.0-linux-x64.tar.gz)
+[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-0.2.0-linux-arm64.tar.gz)
+
+### Windows
+
+Run `Shrink2Post-win-Setup.exe`. Installation is per user, does not require
+administrator access, and adds the Shrink2Post submenu to File Explorer.
+
+### Linux
+
+Choose the archive matching the machine:
+
+- **x64** for ordinary Intel/AMD 64-bit Linux PCs.
+- **ARM64** for AArch64 machines such as ARM cloud instances and ARM Linux
+  desktops.
+
+Extract the archive, then install Shrink2Post and its per-user file-manager
+integration:
+
+```sh
+tar -xzf Shrink2Post-0.2.0-linux-*.tar.gz
+cd Shrink2Post
+./install-local.sh
+```
+
+FFmpeg and standard desktop libraries must be installed separately. Detailed
+Debian/Ubuntu and Fedora commands are included in `README-LINUX.md` inside the
+archive. The Linux build is self-contained and does not require a separate .NET
+installation.
+
+Linux integrations cover Dolphin/Krusader, Thunar, PCManFM/PCManFM-Qt,
+Nautilus, Nemo, Caja, and Pantheon Files. Other desktop sessions receive a
+generic **Open With > Shrink2Post** fallback. Reapply shell integration from
+Options after changing desktop environments.
+
+macOS is not released yet; the portable core and desktop architecture are
+prepared for a future port.
 
 Shrink2Post has no tray process, service, scheduled task, or startup entry. On a
 minimal Linux session without a clipboard manager, a completed quick action
@@ -42,22 +80,20 @@ clipboard is replaced or the session ends. If automatic updates are enabled,
 selecting a Windows post action may start one asynchronous GitHub Release check.
 A downloaded update is applied after Shrink2Post exits.
 
-### Linux development build
+### Building Linux archives
 
 Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
 and ARM64 archives with:
 
 ```powershell
-.\packaging\Build-LinuxRelease.ps1
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.0
 ```
 
 Artifacts are written below `artifacts/linux-<version>`. The archive's
 `README-LINUX.md` lists the required FFmpeg and desktop-library packages. Run
 `./Shrink2Post --diagnostics` on the target machine before opening the GUI.
-`./install-local.sh` installs the app and per-user right-click integrations.
-Right-click a video and select **Shrink2Post**, then choose the same preset
-shown by the Windows Explorer menu. No file manager is stopped or restarted by
-the installer.
+`./install-local.sh` installs the app and per-user right-click integrations. No
+file manager is stopped or restarted by the installer.
 
 ## System changes and uninstall
 

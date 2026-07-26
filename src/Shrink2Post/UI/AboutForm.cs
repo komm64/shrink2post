@@ -285,6 +285,8 @@ internal sealed class AboutForm : Form
         {
             Text = $"Version {WinFormsApplication.ProductVersion}\n" +
                    "Right-click. Shrink. Paste.\n\n" +
+                   "Choose a social target from Windows Explorer.\n" +
+                   "The result is copied to the clipboard.\n\n" +
                    "Videos are processed locally. Nothing is uploaded.\n" +
                    "Shrink2Post does not run in the background.",
             AutoSize = true,

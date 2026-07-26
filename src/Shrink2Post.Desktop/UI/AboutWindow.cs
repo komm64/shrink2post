@@ -47,6 +47,8 @@ internal sealed class AboutWindow : Window
         {
             Text = $"Version {version}\n"
                 + "Right-click. Shrink. Paste.\n\n"
+                + "Choose a social target from your Linux file manager.\n"
+                + "The result is copied to the clipboard.\n\n"
                 + "Videos are processed locally. Nothing is uploaded.",
             TextWrapping = TextWrapping.Wrap,
         });
