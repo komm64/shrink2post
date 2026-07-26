@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Shrink2Post.Application;
 using Shrink2Post.Core;
 using WinFormsApplication = System.Windows.Forms.Application;
 
@@ -27,6 +28,17 @@ internal sealed class AboutForm : Form
     {
         Text = "Check for updates when I shrink a video",
         AutoSize = true,
+    };
+    private readonly Button _checkUpdatesButton = new()
+    {
+        Text = "Check for updates",
+        AutoSize = true,
+    };
+    private readonly Label _updateStatus = new()
+    {
+        AutoSize = true,
+        ForeColor = SystemColors.GrayText,
+        Margin = new Padding(8, 7, 0, 0),
     };
     private readonly Button _saveButton = new()
     {
@@ -290,8 +302,21 @@ internal sealed class AboutForm : Form
                    "Videos are processed locally. Nothing is uploaded.\n" +
                    "Shrink2Post does not run in the background.",
             AutoSize = true,
-            Margin = new Padding(0, 4, 0, 12),
+            Margin = new Padding(0, 4, 0, 8),
         });
+        var updateButtons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0, 0, 0, 12),
+        };
+        _checkUpdatesButton.Margin = Padding.Empty;
+        _checkUpdatesButton.Click += async (_, _) =>
+            await CheckForUpdatesAsync();
+        updateButtons.Controls.Add(_checkUpdatesButton);
+        updateButtons.Controls.Add(_updateStatus);
+        content.Controls.Add(updateButtons);
 
         var repositoryLink = new LinkLabel
         {
@@ -411,6 +436,44 @@ internal sealed class AboutForm : Form
                 this,
                 exception.Message,
                 "Shrink2Post",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        _checkUpdatesButton.Enabled = false;
+        _updateStatus.Text = "Checking…";
+
+        AppUpdateCheckResult result =
+            await _services.Updates.CheckNowAsync();
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _updateStatus.Text = result.Status switch
+        {
+            AppUpdateCheckStatus.UpToDate => "You're up to date.",
+            AppUpdateCheckStatus.UpdateReady =>
+                $"Version {result.Version} is ready; close Shrink2Post to install.",
+            AppUpdateCheckStatus.NotInstalled =>
+                "Available after installing Shrink2Post.",
+            AppUpdateCheckStatus.Busy =>
+                "Another Shrink2Post window is checking.",
+            AppUpdateCheckStatus.Failed => "Could not check for updates.",
+            _ => "Could not check for updates.",
+        };
+        _checkUpdatesButton.Enabled = true;
+
+        if (result.Status == AppUpdateCheckStatus.Failed
+            && !string.IsNullOrWhiteSpace(result.ErrorMessage))
+        {
+            MessageBox.Show(
+                this,
+                result.ErrorMessage,
+                "Shrink2Post update",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }

@@ -7,7 +7,8 @@ public sealed class VideoProcessor
     private const int CompactAudioBitrateKbps = 96;
     private const int StandardAudioBitrateKbps = 128;
     private const int MinimumVideoBitrateKbps = 120;
-    private const double TargetHeadroom = 0.88;
+    private const double TargetUtilization = 0.94;
+    private const double RetrySafetyFactor = 0.95;
     private const double MaximumDurationSeconds = 10 * 60;
     private readonly IFfmpegLocator _ffmpegLocator;
     private readonly OutputCache _outputCache;
@@ -79,7 +80,7 @@ public sealed class VideoProcessor
                 long encodingTargetBytes = alreadyWithinSizeLimit
                     ? Math.Min(
                         targetBytes,
-                        (long)Math.Ceiling(inputBytes / TargetHeadroom))
+                        (long)Math.Ceiling(inputBytes / TargetUtilization))
                     : targetBytes;
                 await EncodeToTargetAsync(
                     tools.FfmpegPath,
@@ -169,8 +170,10 @@ public sealed class VideoProcessor
             return;
         }
 
-        int retryBitrate = (int)Math.Floor(
-            videoBitrateKbps * ((double)targetBytes / resultBytes) * 0.92);
+        int retryBitrate = CalculateRetryVideoBitrate(
+            videoBitrateKbps,
+            targetBytes,
+            resultBytes);
         if (retryBitrate < MinimumVideoBitrateKbps)
         {
             throw new InvalidOperationException(
@@ -236,13 +239,13 @@ public sealed class VideoProcessor
             ? duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
             : duration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
 
-    private static int CalculateVideoBitrate(
+    internal static int CalculateVideoBitrate(
         long targetBytes,
         double durationSeconds,
         int audioBitrateKbps)
     {
         double totalBitrateKbps =
-            targetBytes * 8d * TargetHeadroom / durationSeconds / 1000d;
+            targetBytes * 8d * TargetUtilization / durationSeconds / 1000d;
         int videoBitrateKbps = (int)Math.Floor(
             totalBitrateKbps - audioBitrateKbps);
 
@@ -255,6 +258,15 @@ public sealed class VideoProcessor
 
         return Math.Min(videoBitrateKbps, 20_000);
     }
+
+    internal static int CalculateRetryVideoBitrate(
+        int videoBitrateKbps,
+        long targetBytes,
+        long resultBytes) =>
+        (int)Math.Floor(
+            videoBitrateKbps
+            * ((double)targetBytes / resultBytes)
+            * RetrySafetyFactor);
 
     private static async Task EncodeToBitrateAsync(
         string ffmpegPath,

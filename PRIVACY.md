@@ -33,8 +33,9 @@ Shrink2Post can make these user-controlled network requests:
 - **Windows updates:** On Windows, when automatic updates are enabled and the
   user starts a post action, Shrink2Post may query the public GitHub Releases
   feed and download a newer release. It checks at most once in 24 hours and does
-  not check while the application is idle. Linux builds do not currently
-  perform automatic update checks.
+  not check while the application is idle. The user can also request a check
+  directly from the About tab; manual checks ignore the automatic-check
+  interval. Linux builds do not currently perform automatic update checks.
 - **Links:** The Options/About window opens GitHub, GitHub Sponsors, Ko-fi, or a
   library website only after the user clicks the corresponding link.
 - **Installation prerequisites:** The installer may ask Microsoft services to

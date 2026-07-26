@@ -12,22 +12,18 @@ internal sealed class VelopackUpdateService : IAppUpdateService
     private const string UpdateMutexName =
         @"Local\komm64.Shrink2Post.UpdateCheck";
     private readonly object _stateLock = new();
-    private Task? _triggeredCheck;
+    private Task<AppUpdateCheckResult>? _activeCheck;
     private UpdateManager? _manager;
     private VelopackAsset? _readyUpdate;
     private bool _applyQueued;
+    private string? _queueErrorMessage;
     private readonly IAppSettings _settings;
-    private readonly IShellIntegration _shellIntegration;
 
-    public VelopackUpdateService(
-        IAppSettings settings,
-        IShellIntegration shellIntegration)
+    public VelopackUpdateService(IAppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(shellIntegration);
 
         _settings = settings;
-        _shellIntegration = shellIntegration;
     }
 
     public bool IsUpdateReady
@@ -42,10 +38,22 @@ internal sealed class VelopackUpdateService : IAppUpdateService
     }
 
     public Task TriggerFromPostActionAsync()
+        => StartCheck(force: false);
+
+    public Task<AppUpdateCheckResult> CheckNowAsync()
+        => StartCheck(force: true);
+
+    private Task<AppUpdateCheckResult> StartCheck(bool force)
     {
         lock (_stateLock)
         {
-            return _triggeredCheck ??= CheckAndDownloadAsync();
+            if (_activeCheck is { IsCompleted: false })
+            {
+                return _activeCheck;
+            }
+
+            _activeCheck = CheckAndDownloadAsync(force);
+            return _activeCheck;
         }
     }
 
@@ -61,13 +69,13 @@ internal sealed class VelopackUpdateService : IAppUpdateService
             }
 
             _applyQueued = true;
+            _queueErrorMessage = null;
             manager = _manager;
             update = _readyUpdate;
         }
 
         try
         {
-            _shellIntegration.PrepareForUpdate();
             manager.WaitExitThenApplyUpdates(
                 update,
                 silent: true,
@@ -80,21 +88,22 @@ internal sealed class VelopackUpdateService : IAppUpdateService
             lock (_stateLock)
             {
                 _applyQueued = false;
+                _queueErrorMessage = exception.Message;
             }
 
             return false;
         }
     }
 
-    private async Task CheckAndDownloadAsync()
+    private async Task<AppUpdateCheckResult> CheckAndDownloadAsync(bool force)
     {
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-        if (!UpdatePolicy.ShouldCheck(
+        if (!force && !UpdatePolicy.ShouldCheck(
                 _settings.AutomaticUpdatesEnabled,
                 _settings.LastUpdateCheckUtc,
                 nowUtc))
         {
-            return;
+            return new AppUpdateCheckResult(AppUpdateCheckStatus.UpToDate);
         }
 
         using var mutex = new Mutex(initiallyOwned: false, UpdateMutexName);
@@ -110,38 +119,36 @@ internal sealed class VelopackUpdateService : IAppUpdateService
 
         if (!ownsMutex)
         {
-            return;
+            return new AppUpdateCheckResult(AppUpdateCheckStatus.Busy);
         }
 
         try
         {
             nowUtc = DateTimeOffset.UtcNow;
-            if (!UpdatePolicy.ShouldCheck(
+            if (!force && !UpdatePolicy.ShouldCheck(
                     _settings.AutomaticUpdatesEnabled,
                     _settings.LastUpdateCheckUtc,
                     nowUtc))
             {
-                return;
+                return new AppUpdateCheckResult(AppUpdateCheckStatus.UpToDate);
             }
 
             var source = new GithubSource(
                 RepositoryUrl,
                 accessToken: null!,
-                prerelease: false,
-                downloader: new UpdateFileDownloader());
+                prerelease: false);
             var manager = new UpdateManager(source);
             if (!manager.IsInstalled)
             {
-                return;
+                return new AppUpdateCheckResult(
+                    AppUpdateCheckStatus.NotInstalled);
             }
 
-            // Record the attempt before network I/O so repeated post actions do
-            // not hammer GitHub when the connection or release feed is down.
-            _settings.LastUpdateCheckUtc = nowUtc;
             UpdateInfo? update = await manager.CheckForUpdatesAsync();
             if (update is null)
             {
-                return;
+                _settings.LastUpdateCheckUtc = nowUtc;
+                return new AppUpdateCheckResult(AppUpdateCheckStatus.UpToDate);
             }
 
             await manager.DownloadUpdatesAsync(
@@ -154,38 +161,35 @@ internal sealed class VelopackUpdateService : IAppUpdateService
                 _manager = manager;
                 _readyUpdate = update.TargetFullRelease;
             }
+
+            bool queued = QueueUpdateForExit();
+            lock (_stateLock)
+            {
+                if (!queued && !_applyQueued)
+                {
+                    return new AppUpdateCheckResult(
+                        AppUpdateCheckStatus.Failed,
+                        ErrorMessage: _queueErrorMessage
+                            ?? "The update was downloaded but could not be scheduled.");
+                }
+            }
+
+            _settings.LastUpdateCheckUtc = nowUtc;
+            return new AppUpdateCheckResult(
+                AppUpdateCheckStatus.UpdateReady,
+                update.TargetFullRelease.Version.ToString());
         }
         catch (Exception exception)
         {
             // Updates must never delay or break the post action that triggered them.
             Debug.WriteLine($"Shrink2Post update check failed: {exception}");
+            return new AppUpdateCheckResult(
+                AppUpdateCheckStatus.Failed,
+                ErrorMessage: exception.Message);
         }
         finally
         {
             mutex.ReleaseMutex();
         }
-    }
-
-    private sealed class UpdateFileDownloader : HttpClientFileDownloader
-    {
-        private const double MetadataTimeoutMinutes = 10d / 60d;
-
-        public override Task<byte[]> DownloadBytes(
-            string url,
-            IDictionary<string, string>? headers,
-            double timeout) =>
-            base.DownloadBytes(
-                url,
-                headers,
-                Math.Min(timeout, MetadataTimeoutMinutes));
-
-        public override Task<string> DownloadString(
-            string url,
-            IDictionary<string, string>? headers,
-            double timeout) =>
-            base.DownloadString(
-                url,
-                headers,
-                Math.Min(timeout, MetadataTimeoutMinutes));
     }
 }

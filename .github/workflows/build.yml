@@ -7,6 +7,8 @@ on:
 jobs:
   portable-core:
     runs-on: ubuntu-latest
+    env:
+      BUILD_VERSION: 0.2.1
     permissions:
       contents: read
 
@@ -26,15 +28,16 @@ jobs:
         shell: pwsh
         run: >
           ./packaging/Build-LinuxRelease.ps1
+          -Version $env:BUILD_VERSION
           -RuntimeIdentifiers linux-x64
       - name: Test Linux file-manager integration
         run: >
           sh ./tests/linux-package-test.sh
-          "$PWD/artifacts/linux-0.2.0/Shrink2Post-0.2.0-linux-x64.tar.gz"
+          "$PWD/artifacts/linux-${{ env.BUILD_VERSION }}/Shrink2Post-${{ env.BUILD_VERSION }}-linux-x64.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: Shrink2Post-linux-x64
-          path: artifacts/linux-0.2.0/Shrink2Post-0.2.0-linux-x64.tar.gz
+          path: artifacts/linux-${{ env.BUILD_VERSION }}/Shrink2Post-${{ env.BUILD_VERSION }}-linux-x64.tar.gz
           if-no-files-found: error
 
   build:

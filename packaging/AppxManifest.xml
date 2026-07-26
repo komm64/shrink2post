@@ -12,7 +12,7 @@
     Name="komm64.Shrink2Post"
     ProcessorArchitecture="x64"
     Publisher="CN=komm64"
-    Version="0.2.0.0" />
+    Version="0.2.1.0" />
   <Properties>
     <DisplayName>Shrink2Post</DisplayName>
     <PublisherDisplayName>komm64</PublisherDisplayName>
