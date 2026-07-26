@@ -1,15 +1,21 @@
 namespace Shrink2Post.Core;
 
-internal sealed record FfmpegTools(string FfmpegPath, string FfprobePath);
+public sealed record FfmpegTools(string FfmpegPath, string FfprobePath);
 
-internal static class FfmpegLocator
+public interface IFfmpegLocator
 {
-    public static FfmpegTools Find()
+    FfmpegTools Find();
+}
+
+public sealed class FfmpegLocator : IFfmpegLocator
+{
+    public FfmpegTools Find()
     {
+        string executableSuffix = OperatingSystem.IsWindows() ? ".exe" : string.Empty;
         foreach (string directory in CandidateDirectories())
         {
-            string ffmpeg = Path.Combine(directory, "ffmpeg.exe");
-            string ffprobe = Path.Combine(directory, "ffprobe.exe");
+            string ffmpeg = Path.Combine(directory, $"ffmpeg{executableSuffix}");
+            string ffprobe = Path.Combine(directory, $"ffprobe{executableSuffix}");
 
             if (File.Exists(ffmpeg) && File.Exists(ffprobe))
             {
@@ -18,8 +24,9 @@ internal static class FfmpegLocator
         }
 
         throw new FileNotFoundException(
-            "FFmpeg was not found. Put ffmpeg.exe and ffprobe.exe next to Shrink2Post.exe, " +
-            "in its tools folder, or add them to PATH.");
+            $"FFmpeg was not found. Put ffmpeg{executableSuffix} and "
+            + $"ffprobe{executableSuffix} next to Shrink2Post, in its tools "
+            + "folder, or add them to PATH.");
     }
 
     private static IEnumerable<string> CandidateDirectories()

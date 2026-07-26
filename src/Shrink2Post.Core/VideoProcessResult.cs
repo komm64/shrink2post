@@ -1,6 +1,6 @@
 namespace Shrink2Post.Core;
 
-internal sealed class VideoProcessResult : IDisposable
+public sealed class VideoProcessResult : IDisposable
 {
     private readonly IDisposable? _cacheLease;
 

@@ -1,5 +1,4 @@
 using Shrink2Post.Core;
-using Shrink2Post.Shell;
 
 namespace Shrink2Post.UI;
 
@@ -11,12 +10,17 @@ internal sealed class MainForm : Form
     private readonly Button _processButton = new();
     private readonly Button _contextMenuButton = new();
     private readonly Label _status = new();
-    private readonly VideoProcessor _processor = new();
-    private readonly AppUpdateService _updates = new();
+    private readonly AppServices _services;
+    private readonly VideoProcessor _processor;
     private CancellationTokenSource? _processingCancellation;
 
-    public MainForm(string? inputPath)
+    public MainForm(string? inputPath, AppServices services)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
+        _services = services;
+        _processor = services.CreateVideoProcessor();
+
         Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(560, 330);
@@ -43,7 +47,7 @@ internal sealed class MainForm : Form
         FormClosing += (_, _) =>
         {
             _processingCancellation?.Cancel();
-            _updates.QueueUpdateForExit();
+            _services.Updates.QueueUpdateForExit();
         };
     }
 
@@ -144,7 +148,7 @@ internal sealed class MainForm : Form
         };
         aboutButton.Click += (_, _) =>
         {
-            using var about = new AboutForm();
+            using var about = new AboutForm(_services);
             about.ShowDialog(this);
         };
         actionRow.Controls.Add(aboutButton, 1, 0);
@@ -164,7 +168,8 @@ internal sealed class MainForm : Form
 
     private void PopulatePresets()
     {
-        foreach (VideoPreset preset in VideoPreset.All)
+        foreach (VideoPreset preset in VideoPreset.ForSettings(
+                     _services.Settings.HasXPremium))
         {
             _preset.Items.Add(preset);
         }
@@ -215,7 +220,7 @@ internal sealed class MainForm : Form
 
         SetBusy(true);
         _processingCancellation = new CancellationTokenSource();
-        _ = _updates.TriggerFromPostActionAsync();
+        _ = _services.Updates.TriggerFromPostActionAsync();
 
         try
         {
@@ -224,7 +229,9 @@ internal sealed class MainForm : Form
                 selectedPreset,
                 _processingCancellation.Token);
             string outputPath = result.Path;
-            ClipboardFiles.Copy(outputPath);
+            await _services.FileClipboard.CopyFileAsync(
+                outputPath,
+                _processingCancellation.Token);
 
             double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
             _status.Text = $"Copied to clipboard ({sizeMb:0.0} MB)";
@@ -271,13 +278,13 @@ internal sealed class MainForm : Form
     {
         try
         {
-            if (ShellIntegration.IsInstalled())
+            if (_services.ShellIntegration.IsInstalled())
             {
-                ShellIntegration.Uninstall();
+                _services.ShellIntegration.Uninstall();
             }
             else
             {
-                ShellIntegration.Install(Application.ExecutablePath);
+                _services.ShellIntegration.Install();
             }
 
             RefreshContextMenuButton();
@@ -295,7 +302,7 @@ internal sealed class MainForm : Form
 
     private void RefreshContextMenuButton()
     {
-        _contextMenuButton.Text = ShellIntegration.IsInstalled()
+        _contextMenuButton.Text = _services.ShellIntegration.IsInstalled()
             ? "Remove Explorer menu"
             : "Add Explorer menu";
     }

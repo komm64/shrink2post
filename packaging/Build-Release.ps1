@@ -318,6 +318,9 @@ $checksumTargets = @(
             $_.Name -eq 'Shrink2Post-win-Setup.exe' -or
             $_.Name -like "Shrink2Post-$Version-*.nupkg"
         }
+    Get-ChildItem -LiteralPath (
+        Join-Path $artifactsRoot "linux-$Version"
+    ) -File -Filter '*.tar.gz' -ErrorAction SilentlyContinue
     Get-ChildItem -LiteralPath $releaseAssetsRoot -File -ErrorAction SilentlyContinue |
         Where-Object Name -ne 'SHA256SUMS.txt'
 )

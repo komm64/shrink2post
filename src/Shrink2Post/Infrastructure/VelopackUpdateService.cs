@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using Velopack;
 using Velopack.Sources;
-using Shrink2Post.Shell;
+using Shrink2Post.Application;
+using Shrink2Post.Core;
 
-namespace Shrink2Post.Core;
+namespace Shrink2Post.Infrastructure;
 
-internal sealed class AppUpdateService
+internal sealed class VelopackUpdateService : IAppUpdateService
 {
     private const string RepositoryUrl = "https://github.com/komm64/shrink2post";
     private const string UpdateMutexName =
@@ -15,6 +16,19 @@ internal sealed class AppUpdateService
     private UpdateManager? _manager;
     private VelopackAsset? _readyUpdate;
     private bool _applyQueued;
+    private readonly IAppSettings _settings;
+    private readonly IShellIntegration _shellIntegration;
+
+    public VelopackUpdateService(
+        IAppSettings settings,
+        IShellIntegration shellIntegration)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(shellIntegration);
+
+        _settings = settings;
+        _shellIntegration = shellIntegration;
+    }
 
     public bool IsUpdateReady
     {
@@ -53,7 +67,7 @@ internal sealed class AppUpdateService
 
         try
         {
-            ShellIntegration.PrepareForUpdate();
+            _shellIntegration.PrepareForUpdate();
             manager.WaitExitThenApplyUpdates(
                 update,
                 silent: true,
@@ -76,8 +90,8 @@ internal sealed class AppUpdateService
     {
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
         if (!UpdatePolicy.ShouldCheck(
-                AppSettings.AutomaticUpdatesEnabled,
-                AppSettings.LastUpdateCheckUtc,
+                _settings.AutomaticUpdatesEnabled,
+                _settings.LastUpdateCheckUtc,
                 nowUtc))
         {
             return;
@@ -103,8 +117,8 @@ internal sealed class AppUpdateService
         {
             nowUtc = DateTimeOffset.UtcNow;
             if (!UpdatePolicy.ShouldCheck(
-                    AppSettings.AutomaticUpdatesEnabled,
-                    AppSettings.LastUpdateCheckUtc,
+                    _settings.AutomaticUpdatesEnabled,
+                    _settings.LastUpdateCheckUtc,
                     nowUtc))
             {
                 return;
@@ -123,7 +137,7 @@ internal sealed class AppUpdateService
 
             // Record the attempt before network I/O so repeated post actions do
             // not hammer GitHub when the connection or release feed is down.
-            AppSettings.LastUpdateCheckUtc = nowUtc;
+            _settings.LastUpdateCheckUtc = nowUtc;
             UpdateInfo? update = await manager.CheckForUpdatesAsync();
             if (update is null)
             {

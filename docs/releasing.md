@@ -9,11 +9,17 @@ publishes a release automatically.
    `docs/video-platform-release-checklist.md`.
 2. Update `docs/release-notes.md` so its heading contains the release version.
 3. Refresh `data/supporters.json`.
-4. Run the `release candidate` workflow with an `x.y.z` version.
+4. Run the `release candidate` workflow with an `x.y.z` version. It builds the
+   Windows installer plus Linux x64 and ARM64 archives.
 5. Download its candidate artifact and install the exact
    `Shrink2Post-win-Setup.exe`.
 6. Test the Windows 11 and classic Explorer submenus, clipboard output, an
    update from the previous stable version, and uninstall.
+7. Extract each Linux archive, run `./Shrink2Post --diagnostics`, and run the
+   package integration test against at least one Linux archive. For changes to
+   file-manager integration, also verify the affected native menu on Linux.
+8. Confirm `SHA256SUMS.txt` contains the Windows installer, update packages,
+   Linux archives, and source-compliance archive.
 
 The workflow downloads the latest stable Velopack package before packing, so
 later releases include a delta package. The first release has no delta.

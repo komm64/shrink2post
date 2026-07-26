@@ -12,7 +12,7 @@
     Name="komm64.Shrink2Post"
     ProcessorArchitecture="x64"
     Publisher="CN=komm64"
-    Version="0.1.0.0" />
+    Version="0.2.0.0" />
   <Properties>
     <DisplayName>Shrink2Post</DisplayName>
     <PublisherDisplayName>komm64</PublisherDisplayName>
@@ -42,7 +42,7 @@
         AppListEntry="none"
         BackgroundColor="transparent"
         DisplayName="Shrink2Post"
-        Description="Quickly prepare videos for social posts"
+        Description="Right-click video compression for social posts"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Square150x150Logo="Assets\Square150x150Logo.png" />
       <Extensions>

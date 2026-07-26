@@ -9,15 +9,20 @@ This program will not transfer any information to other networked systems unless
 Shrink2Post processes input videos locally with FFmpeg. It does not upload
 videos, filenames, file paths, clipboard contents, settings, or usage data.
 Shrink2Post has no telemetry, analytics, advertising, account system, or
-background resident process.
+continuously resident process. In a minimal Linux session without a system
+clipboard manager, a completed quick-action process stays hidden only while it
+owns the copied file selection. It exits when another application replaces the
+clipboard contents or the session ends.
 
-Converted videos are stored under
-`%LOCALAPPDATA%\komm64\Shrink2Post\Cache` so clipboard paste continues to work
-after the conversion window closes. The user can open or clear this folder from
-Options. Cache clearing refuses to delete unrecognized entries or recurse into
-subdirectories.
+Converted videos are stored in Shrink2Post's dedicated platform application-data
+cache so clipboard paste continues to work after the conversion window closes.
+On Windows this is normally
+`%LOCALAPPDATA%\komm64\Shrink2Post\Cache`; on Linux it is normally
+`~/.local/share/komm64/Shrink2Post/Cache`. The user can open or clear this folder
+from Options. Cache clearing refuses to delete unrecognized entries or recurse
+into subdirectories.
 
-The output file is placed on the Windows clipboard. Other applications receive
+The output file is placed on the system clipboard. Other applications receive
 the file only when the user pastes it or otherwise gives those applications
 clipboard access.
 
@@ -25,10 +30,11 @@ clipboard access.
 
 Shrink2Post can make these user-controlled network requests:
 
-- **Updates:** When automatic updates are enabled and the user starts a post
-  action, Shrink2Post may query the public GitHub Releases feed and download a
-  newer release. It checks at most once in 24 hours and does not check while the
-  application is idle.
+- **Windows updates:** On Windows, when automatic updates are enabled and the
+  user starts a post action, Shrink2Post may query the public GitHub Releases
+  feed and download a newer release. It checks at most once in 24 hours and does
+  not check while the application is idle. Linux builds do not currently
+  perform automatic update checks.
 - **Links:** The Options/About window opens GitHub, GitHub Sponsors, Ko-fi, or a
   library website only after the user clicks the corresponding link.
 - **Installation prerequisites:** The installer may ask Microsoft services to
@@ -48,10 +54,11 @@ installed application does not communicate with SignPath.
 
 ## Local settings
 
-Shrink2Post stores X Premium preference, automatic-update preference, Explorer
-menu state, and the last update-check time under the current user's Windows
-registry. Uninstalling Shrink2Post removes these settings but retains converted
-cache videos to avoid unexpectedly deleting output files.
+On Windows, Shrink2Post stores X Premium preference, automatic-update
+preference, Explorer menu state, and the last update-check time under the
+current user's registry. On Linux, settings are stored in
+`~/.config/komm64/Shrink2Post/settings.json` by default. Removing settings does
+not delete converted cache videos.
 
 ## Changes
 

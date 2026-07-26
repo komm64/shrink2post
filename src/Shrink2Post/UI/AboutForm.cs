@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Shrink2Post.Core;
-using Shrink2Post.Shell;
+using WinFormsApplication = System.Windows.Forms.Application;
 
 namespace Shrink2Post.UI;
 
@@ -15,6 +15,7 @@ internal sealed class AboutForm : Form
     private const string RepositoryUrl = "https://github.com/komm64/shrink2post";
     private const string KofiUrl = "https://ko-fi.com/komm64";
     private const string GitHubSponsorsUrl = "https://github.com/sponsors/komm64";
+    private readonly AppServices _services;
     private readonly SupporterData _supporters;
     private readonly AboutFormTab _initialTab;
     private readonly CheckBox _xPremium = new()
@@ -42,19 +43,25 @@ internal sealed class AboutForm : Form
         ForeColor = SystemColors.GrayText,
     };
 
-    public AboutForm(AboutFormTab initialTab = AboutFormTab.About)
-        : this(SupporterCatalog.Load(), initialTab)
+    public AboutForm(
+        AppServices services,
+        AboutFormTab initialTab = AboutFormTab.About)
+        : this(services, SupporterCatalog.Load(), initialTab)
     {
     }
 
     internal AboutForm(
+        AppServices services,
         SupporterData supporters,
         AboutFormTab initialTab = AboutFormTab.About)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
+        _services = services;
         _supporters = supporters;
         _initialTab = initialTab;
-        _xPremium.Checked = AppSettings.HasXPremium;
-        _automaticUpdates.Checked = AppSettings.AutomaticUpdatesEnabled;
+        _xPremium.Checked = services.Settings.HasXPremium;
+        _automaticUpdates.Checked = services.Settings.AutomaticUpdatesEnabled;
 
         Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterParent;
@@ -185,7 +192,7 @@ internal sealed class AboutForm : Form
             Margin = new Padding(0, 0, 0, 10),
         });
 
-        _cachePath.Text = OutputCache.Default.RootPath;
+        _cachePath.Text = _services.OutputCache.RootPath;
         _cachePath.Margin = new Padding(0, 0, 0, 10);
         content.Controls.Add(_cachePath);
 
@@ -276,8 +283,10 @@ internal sealed class AboutForm : Form
         content.Controls.Add(SectionTitle("Shrink2Post"));
         content.Controls.Add(new Label
         {
-            Text = $"Version {Application.ProductVersion}\n" +
+            Text = $"Version {WinFormsApplication.ProductVersion}\n" +
                    "Right-click. Shrink. Paste.\n\n" +
+                   "Choose a social target from Windows Explorer.\n" +
+                   "The result is copied to the clipboard.\n\n" +
                    "Videos are processed locally. Nothing is uploaded.\n" +
                    "Shrink2Post does not run in the background.",
             AutoSize = true,
@@ -390,9 +399,9 @@ internal sealed class AboutForm : Form
     {
         try
         {
-            AppSettings.HasXPremium = _xPremium.Checked;
-            AppSettings.AutomaticUpdatesEnabled = _automaticUpdates.Checked;
-            ShellIntegration.RefreshClassicMenu(Application.ExecutablePath);
+            _services.Settings.HasXPremium = _xPremium.Checked;
+            _services.Settings.AutomaticUpdatesEnabled = _automaticUpdates.Checked;
+            _services.ShellIntegration.RefreshCommands();
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -411,8 +420,8 @@ internal sealed class AboutForm : Form
     {
         try
         {
-            OutputCache.Default.EnsureCreated();
-            Process.Start(new ProcessStartInfo(OutputCache.Default.RootPath)
+            _services.OutputCache.EnsureCreated();
+            Process.Start(new ProcessStartInfo(_services.OutputCache.RootPath)
             {
                 UseShellExecute = true,
             });
@@ -428,7 +437,7 @@ internal sealed class AboutForm : Form
         DialogResult confirmation = MessageBox.Show(
             this,
             "Delete every Shrink2Post-generated video in this cache?\n\n"
-                + $"{OutputCache.Default.RootPath}\n\n"
+                + $"{_services.OutputCache.RootPath}\n\n"
                 + "Files currently copied to the clipboard may stop pasting. "
                 + "Unrecognized files or folders will never be deleted.",
             "Clear Shrink2Post cache",
@@ -442,7 +451,7 @@ internal sealed class AboutForm : Form
 
         try
         {
-            CacheClearResult result = OutputCache.Default.Clear();
+            CacheClearResult result = _services.OutputCache.Clear();
             string size = $"{result.TotalBytes / 1_000_000d:0.0} MB";
             MessageBox.Show(
                 this,

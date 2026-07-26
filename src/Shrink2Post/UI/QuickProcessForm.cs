@@ -6,17 +6,24 @@ internal sealed class QuickProcessForm : Form
 {
     private readonly string _inputPath;
     private readonly VideoPreset _preset;
-    private readonly VideoProcessor _processor = new();
-    private readonly AppUpdateService _updates = new();
+    private readonly AppServices _services;
+    private readonly VideoProcessor _processor;
     private readonly Label _status = new();
     private readonly ProgressBar _progress = new();
     private readonly CancellationTokenSource _cancellation = new();
     private bool _completed;
 
-    public QuickProcessForm(string inputPath, VideoPreset preset)
+    public QuickProcessForm(
+        string inputPath,
+        VideoPreset preset,
+        AppServices services)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
         _inputPath = inputPath;
         _preset = preset;
+        _services = services;
+        _processor = services.CreateVideoProcessor();
 
         Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterScreen;
@@ -84,7 +91,7 @@ internal sealed class QuickProcessForm : Form
 
     private async Task ProcessAsync()
     {
-        Task updateTask = _updates.TriggerFromPostActionAsync();
+        Task updateTask = _services.Updates.TriggerFromPostActionAsync();
 
         try
         {
@@ -93,7 +100,9 @@ internal sealed class QuickProcessForm : Form
                 _preset,
                 _cancellation.Token);
             string outputPath = result.Path;
-            ClipboardFiles.Copy(outputPath);
+            await _services.FileClipboard.CopyFileAsync(
+                outputPath,
+                _cancellation.Token);
 
             double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
             _progress.Style = ProgressBarStyle.Continuous;
@@ -109,7 +118,7 @@ internal sealed class QuickProcessForm : Form
             }
 
             await updateTask;
-            _updates.QueueUpdateForExit();
+            _services.Updates.QueueUpdateForExit();
             Close();
         }
         catch (OperationCanceledException)

@@ -1,6 +1,6 @@
 namespace Shrink2Post.Core;
 
-internal static class UpdatePolicy
+public static class UpdatePolicy
 {
     public static readonly TimeSpan MinimumCheckInterval = TimeSpan.FromDays(1);
 

@@ -8,11 +8,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Shrink2Post</AssemblyName>
     <RootNamespace>Shrink2Post</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Shrink2Post</Product>
     <Company>komm64</Company>
     <Authors>komm64</Authors>
-    <Description>Post-ready video compression from Windows Explorer.</Description>
+    <Description>Right-click video compression for social posts on Windows.</Description>
     <Copyright>Copyright © 2026 komm64</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -29,6 +29,11 @@
 
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shrink2Post.Application\Shrink2Post.Application.csproj" />
+    <ProjectReference Include="..\Shrink2Post.Core\Shrink2Post.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

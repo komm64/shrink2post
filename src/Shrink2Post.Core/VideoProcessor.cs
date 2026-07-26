@@ -2,14 +2,27 @@ using System.Globalization;
 
 namespace Shrink2Post.Core;
 
-internal sealed class VideoProcessor
+public sealed class VideoProcessor
 {
     private const int CompactAudioBitrateKbps = 96;
     private const int StandardAudioBitrateKbps = 128;
     private const int MinimumVideoBitrateKbps = 120;
     private const double TargetHeadroom = 0.88;
     private const double MaximumDurationSeconds = 10 * 60;
+    private readonly IFfmpegLocator _ffmpegLocator;
+    private readonly OutputCache _outputCache;
     private VideoEncoderPlan? _encoder;
+
+    public VideoProcessor(
+        IFfmpegLocator ffmpegLocator,
+        OutputCache outputCache)
+    {
+        ArgumentNullException.ThrowIfNull(ffmpegLocator);
+        ArgumentNullException.ThrowIfNull(outputCache);
+
+        _ffmpegLocator = ffmpegLocator;
+        _outputCache = outputCache;
+    }
 
     public event Action<string>? StatusChanged;
 
@@ -28,7 +41,7 @@ internal sealed class VideoProcessor
         long inputBytes = new FileInfo(inputPath).Length;
         bool alreadyWithinSizeLimit = preset.TargetBytes is not long maximumBytes
             || inputBytes <= maximumBytes;
-        FfmpegTools tools = FfmpegLocator.Find();
+        FfmpegTools tools = _ffmpegLocator.Find();
         StatusChanged?.Invoke("Reading video information…");
         MediaInfo media = await MediaProbe.ReadAsync(
             tools.FfprobePath,
@@ -53,12 +66,12 @@ internal sealed class VideoProcessor
         VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
                 tools.FfmpegPath,
                 cancellationToken);
-        IDisposable cacheLease = OutputCache.Default.AcquireUsageLease();
+        IDisposable cacheLease = _outputCache.AcquireUsageLease();
         string? outputPath = null;
 
         try
         {
-            outputPath = OutputCache.Default.CreateOutputPath(
+            outputPath = _outputCache.CreateOutputPath(
                 inputPath,
                 preset.OutputSuffix);
             if (preset.TargetBytes is long targetBytes)
@@ -114,7 +127,7 @@ internal sealed class VideoProcessor
         {
             if (outputPath is not null)
             {
-                OutputCache.Default.TryDeleteGeneratedFile(outputPath);
+                _outputCache.TryDeleteGeneratedFile(outputPath);
             }
 
             cacheLease.Dispose();
@@ -165,7 +178,7 @@ internal sealed class VideoProcessor
                 + "at the minimum supported bitrate.");
         }
 
-        OutputCache.Default.TryDeleteGeneratedFile(outputPath);
+        _outputCache.TryDeleteGeneratedFile(outputPath);
         StatusChanged?.Invoke("Fine-tuning the file size…");
         await EncodeToBitrateAsync(
             ffmpegPath,
@@ -188,7 +201,7 @@ internal sealed class VideoProcessor
     private static string FormatMegabytes(long bytes) =>
         $"{bytes / 1_000_000d:0.#} MB";
 
-    internal static void EnsureDurationIsAllowed(
+    public static void EnsureDurationIsAllowed(
         double durationSeconds,
         VideoPreset preset)
     {

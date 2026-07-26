@@ -162,6 +162,12 @@ Require(
     "A post action must check again after one day.");
 
 TestOutputCacheSafety();
+Require(
+    Path.IsPathFullyQualified(AppDirectories.GetLocalDataRoot()),
+    "The local application-data root must be an absolute path.");
+Require(
+    Path.IsPathFullyQualified(AppDirectories.GetConfigRoot()),
+    "The settings root must be an absolute path.");
 
 Console.WriteLine("Shrink2Post smoke tests passed.");
 

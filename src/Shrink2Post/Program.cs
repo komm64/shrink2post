@@ -1,7 +1,8 @@
+using Shrink2Post.Application;
 using Shrink2Post.Core;
-using Shrink2Post.Shell;
 using Shrink2Post.UI;
 using Velopack;
+using WinFormsApplication = System.Windows.Forms.Application;
 
 namespace Shrink2Post;
 
@@ -10,20 +11,23 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        AppServices services = AppServices.CreateWindows(
+            WinFormsApplication.ExecutablePath);
+
         VelopackApp.Build()
             .OnAfterInstallFastCallback(
                 _ => TryRunVelopackHook(
-                    () => ShellIntegration.Install(Application.ExecutablePath)))
+                    services.ShellIntegration.Install))
             .OnBeforeUpdateFastCallback(
-                _ => TryRunVelopackHook(ShellIntegration.PrepareForUpdate))
+                _ => TryRunVelopackHook(
+                    services.ShellIntegration.PrepareForUpdate))
             .OnAfterUpdateFastCallback(
                 _ => TryRunVelopackHook(
-                    () => ShellIntegration.RestoreAfterUpdate(
-                        Application.ExecutablePath)))
+                    services.ShellIntegration.RestoreAfterUpdate))
             .OnBeforeUninstallFastCallback(_ =>
             {
-                TryRunVelopackHook(ShellIntegration.Uninstall);
-                TryRunVelopackHook(AppSettings.RemoveAll);
+                TryRunVelopackHook(services.ShellIntegration.Uninstall);
+                TryRunVelopackHook(services.Settings.RemoveAll);
             })
             .Run();
 
@@ -34,10 +38,15 @@ internal static class Program
         {
             if (TryGetQuickProcessRequest(
                     args,
+                    services.Settings,
                     out VideoPreset quickPreset,
                     out string quickInputPath))
             {
-                Application.Run(new QuickProcessForm(quickInputPath, quickPreset));
+                WinFormsApplication.Run(
+                    new QuickProcessForm(
+                        quickInputPath,
+                        quickPreset,
+                        services));
             }
 
             return;
@@ -45,20 +54,22 @@ internal static class Program
 
         if (args.Contains("--about", StringComparer.OrdinalIgnoreCase))
         {
-            Application.Run(new AboutForm(AboutFormTab.About));
+            WinFormsApplication.Run(
+                new AboutForm(services, AboutFormTab.About));
             return;
         }
 
         if (args.Contains("--options", StringComparer.OrdinalIgnoreCase))
         {
-            Application.Run(new AboutForm(AboutFormTab.Options));
+            WinFormsApplication.Run(
+                new AboutForm(services, AboutFormTab.Options));
             return;
         }
 
         if (args.Contains("--install-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             RunContextMenuAction(
-                () => ShellIntegration.Install(Application.ExecutablePath),
+                services.ShellIntegration.Install,
                 "Shrink2Post was added to the Explorer video context menu. "
                 + "On Windows 11 it appears in the primary menu.",
                 args.Contains("--silent", StringComparer.OrdinalIgnoreCase));
@@ -68,14 +79,14 @@ internal static class Program
         if (args.Contains("--uninstall-context-menu", StringComparer.OrdinalIgnoreCase))
         {
             RunContextMenuAction(
-                ShellIntegration.Uninstall,
+                services.ShellIntegration.Uninstall,
                 "Shrink2Post was removed from the Explorer context menu.",
                 args.Contains("--silent", StringComparer.OrdinalIgnoreCase));
             return;
         }
 
         string? initialInputPath = args.FirstOrDefault(File.Exists);
-        Application.Run(new MainForm(initialInputPath));
+        WinFormsApplication.Run(new MainForm(initialInputPath, services));
     }
 
     private static void TryRunVelopackHook(Action action)
@@ -92,6 +103,7 @@ internal static class Program
 
     private static bool TryGetQuickProcessRequest(
         string[] args,
+        IAppSettings settings,
         out VideoPreset preset,
         out string inputPath)
     {
@@ -109,7 +121,7 @@ internal static class Program
                 ? VideoPreset.XId
                 : args[1];
         VideoPreset? requestedPreset = VideoPreset
-            .ForSettings(AppSettings.HasXPremium)
+            .ForSettings(settings.HasXPremium)
             .FirstOrDefault(
                 candidate => candidate.Id.Equals(
                     requestedId,
