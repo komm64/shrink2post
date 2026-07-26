@@ -3,9 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace Shrink2Post.Core;
 
-internal sealed partial class OutputCache
+public sealed partial class OutputCache
 {
-    internal const string MarkerFileName = ".shrink2post-cache";
+    public const string MarkerFileName = ".shrink2post-cache";
     private const string LockFileName = ".shrink2post-cache.lock";
     private const string MarkerPrefix =
         "Shrink2Post output cache\r\n"
@@ -16,9 +16,7 @@ internal sealed partial class OutputCache
     private readonly string _safetyAnchorPath;
     private readonly object _initializationLock = new();
 
-    public static OutputCache Default { get; } = CreateDefault();
-
-    internal OutputCache(string rootPath, string safetyAnchorPath)
+    public OutputCache(string rootPath, string safetyAnchorPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(safetyAnchorPath);
@@ -188,15 +186,9 @@ internal sealed partial class OutputCache
         }
     }
 
-    private static OutputCache CreateDefault()
+    public static OutputCache CreateDefault()
     {
-        string localAppData = Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localAppData))
-        {
-            throw new InvalidOperationException(
-                "Windows did not provide a local application-data directory.");
-        }
+        string localAppData = AppDirectories.GetLocalDataRoot();
 
         return new OutputCache(
             Path.Combine(localAppData, "komm64", "Shrink2Post", "Cache"),
@@ -207,13 +199,13 @@ internal sealed partial class OutputCache
     {
         string anchorPrefix = _safetyAnchorPath
             + Path.DirectorySeparatorChar;
-        if (_rootPath.Equals(_safetyAnchorPath, StringComparison.OrdinalIgnoreCase)
+        if (_rootPath.Equals(_safetyAnchorPath, PathComparison)
             || !_rootPath.StartsWith(
                 anchorPrefix,
-                StringComparison.OrdinalIgnoreCase)
+                PathComparison)
             || Path.GetPathRoot(_rootPath)?.Equals(
                 _rootPath,
-                StringComparison.OrdinalIgnoreCase) == true)
+                PathComparison) == true)
         {
             throw new InvalidOperationException(
                 "The Shrink2Post cache path failed its safety boundary check.");
@@ -250,7 +242,7 @@ internal sealed partial class OutputCache
 
             if (current.FullName.Equals(
                     anchor.FullName,
-                    StringComparison.OrdinalIgnoreCase))
+                    PathComparison))
             {
                 return;
             }
@@ -362,6 +354,11 @@ internal sealed partial class OutputCache
 
     private static void SetHidden(string path)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         FileAttributes attributes = File.GetAttributes(path);
         if ((attributes & FileAttributes.Hidden) == 0)
         {
@@ -374,7 +371,7 @@ internal sealed partial class OutputCache
         string fullPath = Path.GetFullPath(path);
         string? parent = Path.GetDirectoryName(fullPath);
         return parent is not null
-            && parent.Equals(_rootPath, StringComparison.OrdinalIgnoreCase)
+            && parent.Equals(_rootPath, PathComparison)
             && GeneratedFileName().Match(Path.GetFileName(fullPath))
                 is { Success: true } match
             && match.Groups["cache"].Value.Equals(
@@ -409,6 +406,10 @@ internal sealed partial class OutputCache
 
     private string MarkerPath => Path.Combine(_rootPath, MarkerFileName);
     private string LockPath => Path.Combine(_rootPath, LockFileName);
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
     private static partial Regex SafeSuffix();
@@ -428,4 +429,4 @@ internal sealed partial class OutputCache
     private static partial Regex OwnershipMarker();
 }
 
-internal sealed record CacheClearResult(int FileCount, long TotalBytes);
+public sealed record CacheClearResult(int FileCount, long TotalBytes);

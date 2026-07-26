@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Shrink2Post.Application\Shrink2Post.Application.csproj" />
+    <ProjectReference Include="..\Shrink2Post.Core\Shrink2Post.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\tools\*.exe"
           Link="tools\%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"

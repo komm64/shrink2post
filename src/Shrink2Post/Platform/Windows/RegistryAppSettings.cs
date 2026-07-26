@@ -1,9 +1,10 @@
 using Microsoft.Win32;
 using System.Globalization;
+using Shrink2Post.Application;
 
-namespace Shrink2Post.Core;
+namespace Shrink2Post.Platform.Windows;
 
-internal static class AppSettings
+internal sealed class RegistryAppSettings : IAppSettings
 {
     private const string RegistryKeyPath = @"Software\komm64\Shrink2Post";
     private const string XPremiumValueName = "XPremium";
@@ -11,25 +12,25 @@ internal static class AppSettings
     private const string ExplorerMenuValueName = "ExplorerMenu";
     private const string LastUpdateCheckValueName = "LastUpdateCheckUtc";
 
-    public static bool HasXPremium
+    public bool HasXPremium
     {
         get => ReadBoolean(XPremiumValueName, defaultValue: false);
         set => WriteBoolean(XPremiumValueName, value);
     }
 
-    public static bool AutomaticUpdatesEnabled
+    public bool AutomaticUpdatesEnabled
     {
         get => ReadBoolean(AutomaticUpdatesValueName, defaultValue: true);
         set => WriteBoolean(AutomaticUpdatesValueName, value);
     }
 
-    public static bool ExplorerMenuEnabled
+    public bool ShellIntegrationEnabled
     {
         get => ReadBoolean(ExplorerMenuValueName, defaultValue: true);
         set => WriteBoolean(ExplorerMenuValueName, value);
     }
 
-    public static DateTimeOffset? LastUpdateCheckUtc
+    public DateTimeOffset? LastUpdateCheckUtc
     {
         get
         {
@@ -61,7 +62,7 @@ internal static class AppSettings
         }
     }
 
-    public static void RemoveAll() =>
+    public void RemoveAll() =>
         Registry.CurrentUser.DeleteSubKeyTree(
             RegistryKeyPath,
             throwOnMissingSubKey: false);

@@ -1,6 +1,6 @@
 namespace Shrink2Post.Core;
 
-internal static class VideoCompatibility
+public static class VideoCompatibility
 {
     // Re-check these before releases:
     // https://docs.x.com/x-api/media/quickstart/best-practices

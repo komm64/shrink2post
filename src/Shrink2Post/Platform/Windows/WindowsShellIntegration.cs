@@ -1,11 +1,12 @@
 using Microsoft.Win32;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Shrink2Post.Application;
 using Shrink2Post.Core;
 
-namespace Shrink2Post.Shell;
+namespace Shrink2Post.Platform.Windows;
 
-internal static class ShellIntegration
+internal sealed class WindowsShellIntegration : IShellIntegration
 {
     private const uint AssociationChanged = 0x08000000;
     private const uint NotifyByIdList = 0x0000;
@@ -27,49 +28,62 @@ internal static class ShellIntegration
         ".avi",
         ".m4v",
     ];
+    private readonly IAppSettings _settings;
+    private readonly string _executablePath;
 
-    public static bool IsInstalled()
+    public WindowsShellIntegration(
+        IAppSettings settings,
+        string executablePath)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+
+        _settings = settings;
+        _executablePath = executablePath;
+    }
+
+    public bool IsInstalled()
     {
         return IsClassicMenuInstalled()
             && (!SupportsModernContextMenu() || IsModernPackageInstalled());
     }
 
-    public static void Install(string executablePath)
+    public void Install()
     {
-        InstallCore(executablePath);
-        AppSettings.ExplorerMenuEnabled = true;
+        InstallCore();
+        _settings.ShellIntegrationEnabled = true;
     }
 
-    public static void Uninstall()
+    public void Uninstall()
     {
         UninstallCore();
-        AppSettings.ExplorerMenuEnabled = false;
+        _settings.ShellIntegrationEnabled = false;
     }
 
-    public static void PrepareForUpdate()
+    public void PrepareForUpdate()
     {
-        if (AppSettings.ExplorerMenuEnabled && SupportsModernContextMenu())
+        if (_settings.ShellIntegrationEnabled && SupportsModernContextMenu())
         {
             RemoveModernPackage();
         }
     }
 
-    public static void RestoreAfterUpdate(string executablePath)
+    public void RestoreAfterUpdate()
     {
-        if (AppSettings.ExplorerMenuEnabled)
+        if (_settings.ShellIntegrationEnabled)
         {
-            InstallCore(executablePath);
+            InstallCore();
         }
     }
 
-    private static void InstallCore(string executablePath)
+    private void InstallCore()
     {
         if (SupportsModernContextMenu())
         {
-            InstallModernPackage(executablePath);
+            InstallModernPackage(_executablePath);
         }
 
-        InstallClassicMenu(executablePath);
+        InstallClassicMenu();
         NotifyShell();
     }
 
@@ -93,18 +107,18 @@ internal static class ShellIntegration
         NotifyShell();
     }
 
-    public static void RefreshClassicMenu(string executablePath)
+    public void RefreshCommands()
     {
         if (!IsClassicMenuInstalled())
         {
             return;
         }
 
-        InstallClassicMenu(executablePath);
+        InstallClassicMenu();
         NotifyShell();
     }
 
-    private static void InstallClassicMenu(string executablePath)
+    private void InstallClassicMenu()
     {
         Registry.CurrentUser.DeleteSubKeyTree(
             SharedMenuKey,
@@ -112,8 +126,8 @@ internal static class ShellIntegration
         using (RegistryKey shell =
             Registry.CurrentUser.CreateSubKey(SharedMenuKey + @"\shell"))
         {
-            AddPresetCommands(shell, executablePath);
-            AddOptionsCommand(shell, executablePath);
+            AddPresetCommands(shell);
+            AddOptionsCommand(shell);
         }
 
         foreach (string association in Associations)
@@ -125,15 +139,15 @@ internal static class ShellIntegration
             using RegistryKey menu =
                 Registry.CurrentUser.CreateSubKey(MenuKey(association));
             menu.SetValue("MUIVerb", "Shrink2Post");
-            menu.SetValue("Icon", executablePath);
+            menu.SetValue("Icon", _executablePath);
             menu.SetValue("ExtendedSubCommandsKey", SharedMenuName);
         }
     }
 
-    private static void AddPresetCommands(RegistryKey shell, string executablePath)
+    private void AddPresetCommands(RegistryKey shell)
     {
         VideoPreset[] presets = VideoPreset
-            .ExplorerPresets(AppSettings.HasXPremium)
+            .ExplorerPresets(_settings.HasXPremium)
             .ToArray();
         for (int index = 0; index < presets.Length; index++)
         {
@@ -145,11 +159,11 @@ internal static class ShellIntegration
             using RegistryKey command = action.CreateSubKey("command");
             command.SetValue(
                 null,
-                $"\"{executablePath}\" --quick {preset.Id} \"%1\"");
+                $"\"{_executablePath}\" --quick {preset.Id} \"%1\"");
         }
     }
 
-    private static void AddOptionsCommand(RegistryKey shell, string executablePath)
+    private void AddOptionsCommand(RegistryKey shell)
     {
         using RegistryKey options = shell.CreateSubKey("99-options");
         options.SetValue("MUIVerb", "Options…");
@@ -159,7 +173,7 @@ internal static class ShellIntegration
             RegistryValueKind.DWord);
 
         using RegistryKey optionsCommand = options.CreateSubKey("command");
-        optionsCommand.SetValue(null, $"\"{executablePath}\" --options");
+        optionsCommand.SetValue(null, $"\"{_executablePath}\" --options");
     }
 
     private static string MenuKey(string association) =>

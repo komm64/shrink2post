@@ -3,12 +3,12 @@ using System.Text.Json;
 
 namespace Shrink2Post.Core;
 
-internal sealed record AudioStreamInfo(
+public sealed record AudioStreamInfo(
     string Codec,
     string Profile,
     int Channels);
 
-internal sealed record MediaInfo(
+public sealed record MediaInfo(
     double DurationSeconds,
     string FormatName,
     int VideoStreamCount,

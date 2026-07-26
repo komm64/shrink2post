@@ -3,11 +3,11 @@ using System.Text.Json;
 
 namespace Shrink2Post.Core;
 
-internal sealed record SupporterData(
+public sealed record SupporterData(
     IReadOnlyList<string> Names,
     DateTimeOffset? GeneratedAt);
 
-internal static class SupporterCatalog
+public static class SupporterCatalog
 {
     public static SupporterData Load()
         => LoadFromDirectory(AppContext.BaseDirectory);

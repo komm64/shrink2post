@@ -1,0 +1,14 @@
+namespace Shrink2Post.Application;
+
+public interface IAppSettings
+{
+    bool HasXPremium { get; set; }
+
+    bool AutomaticUpdatesEnabled { get; set; }
+
+    bool ShellIntegrationEnabled { get; set; }
+
+    DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
+    void RemoveAll();
+}

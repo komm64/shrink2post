@@ -15,6 +15,9 @@ Shrink2Post is a small Windows utility for making videos ready to post. It proce
 - Vertical 9:16 Shorts output with a blurred background and 3-minute limit
 - One-click Windows Explorer action: compress below 10 MB and copy
 - Native Windows 11 submenu in the primary context menu
+- Linux video right-click submenus for Dolphin, Thunar, PCManFM, Nautilus,
+  Nemo, Caja, and Pantheon Files, with file-manager script and conditional
+  Open With fallbacks
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
@@ -32,10 +35,29 @@ Download `Shrink2Post-win-Setup.exe` from
 adds the Explorer submenu for the current Windows user; administrator access is
 not required.
 
-Shrink2Post does not run in the background. There is no tray process, service,
-scheduled task, or startup entry. If automatic updates are enabled, selecting a
-post action may start one asynchronous GitHub Release check. A downloaded update
-is applied after Shrink2Post exits.
+Shrink2Post has no tray process, service, scheduled task, or startup entry. On a
+minimal Linux session without a clipboard manager, a completed quick action
+stays hidden only while it owns the copied file selection and exits when the
+clipboard is replaced or the session ends. If automatic updates are enabled,
+selecting a Windows post action may start one asynchronous GitHub Release check.
+A downloaded update is applied after Shrink2Post exits.
+
+### Linux development build
+
+Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
+and ARM64 archives with:
+
+```powershell
+.\packaging\Build-LinuxRelease.ps1
+```
+
+Artifacts are written below `artifacts/linux-<version>`. The archive's
+`README-LINUX.md` lists the required FFmpeg and desktop-library packages. Run
+`./Shrink2Post --diagnostics` on the target machine before opening the GUI.
+`./install-local.sh` installs the app and per-user right-click integrations.
+Right-click a video and select **Shrink2Post**, then choose the same preset
+shown by the Windows Explorer menu. No file manager is stopped or restarted by
+the installer.
 
 ## System changes and uninstall
 
@@ -89,6 +111,25 @@ Shrink2Post looks for FFmpeg in this order:
 ```powershell
 dotnet build .\src\Shrink2Post\Shrink2Post.csproj
 dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
+```
+
+## Architecture
+
+- `src/Shrink2Post.Core` targets plain `net9.0` and contains video probing,
+  compatibility checks, encoding plans, FFmpeg processing, and output-cache
+  safety. It has no desktop-framework or OS-specific package dependency.
+- `src/Shrink2Post.Application` targets plain `net9.0` and defines the settings,
+  file-clipboard, shell-integration, and update-service contracts used by a UI
+  host.
+- `src/Shrink2Post` is the Windows host. It contains WinForms plus the Windows
+  registry, clipboard, Explorer, and Velopack implementations.
+- `src/Shrink2Post.Desktop` is the Avalonia host used by Linux and designed to
+  remain reusable for a future macOS build.
+
+Core smoke tests also target plain `net9.0` and run on both Windows and Linux:
+
+```powershell
+dotnet run --project .\tests\Shrink2Post.SmokeTests\Shrink2Post.SmokeTests.csproj
 ```
 
 Use **Add Explorer menu** in a development build to register the command for the

@@ -1,20 +1,20 @@
 namespace Shrink2Post.Core;
 
-internal enum CanvasMode
+public enum CanvasMode
 {
     Original,
     SquareBlur,
     VerticalBlur,
 }
 
-internal enum CompatibilityProfile
+public enum CompatibilityProfile
 {
     PostSafeMp4,
     X,
     Bluesky,
 }
 
-internal sealed record VideoPreset(
+public sealed record VideoPreset(
     string Id,
     string Name,
     string Description,
@@ -25,9 +25,6 @@ internal sealed record VideoPreset(
     double? MaximumDurationSeconds = null)
 {
     public const string XId = "x";
-
-    public static IReadOnlyList<VideoPreset> All =>
-        ForSettings(AppSettings.HasXPremium);
 
     public static IReadOnlyList<VideoPreset> ForSettings(bool hasXPremium)
     {
