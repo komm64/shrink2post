@@ -138,9 +138,14 @@ foreach ($runtimeIdentifier in $RuntimeIdentifiers) {
     Copy-Item `
         (Join-Path $PSScriptRoot 'linux-readme.md') `
         (Join-Path $publishRoot 'README-LINUX.md')
-    Copy-Item `
-        (Join-Path $PSScriptRoot 'linux-install-local.sh') `
-        (Join-Path $publishRoot 'install-local.sh')
+    $installerSource = Join-Path $PSScriptRoot 'linux-install-local.sh'
+    $installerDestination = Join-Path $publishRoot 'install-local.sh'
+    $installerText = [IO.File]::ReadAllText($installerSource)
+    $installerText = $installerText.Replace("`r`n", "`n").Replace("`r", "`n")
+    [IO.File]::WriteAllText(
+        $installerDestination,
+        $installerText,
+        [Text.UTF8Encoding]::new($false))
     Copy-Item `
         (Join-Path $repositoryRoot 'LICENSE') `
         (Join-Path $publishRoot 'LICENSE')
