@@ -34,8 +34,9 @@ both GitHub and SignPath.
 
 Official release binaries are built on GitHub-hosted runners. The unsigned
 artifact is uploaded to GitHub Actions before it is submitted to SignPath so
-that SignPath can verify its origin. Signing credentials are stored as GitHub
-Actions secrets and are not available to pull-request code.
+that SignPath can verify its origin. Once Foundation access is configured, the
+SignPath API token is stored as a GitHub Actions secret and is not available to
+pull-request code.
 
 A signing request may be approved only after the source revision, build result,
 release version, checksums, dependency notices, and requested artifact have been
@@ -55,5 +56,5 @@ Get-AuthenticodeSignature .\Shrink2Post-win-Setup.exe
 ```
 
 Official signed assets must report `Valid` and identify SignPath Foundation as
-the certificate subject. Assets explicitly marked as unsigned previews are not
-covered by this policy.
+the certificate subject. Assets explicitly marked as unsigned are not covered
+by this policy.

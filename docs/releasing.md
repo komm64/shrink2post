@@ -26,14 +26,15 @@ later releases include a delta package. The first release has no delta.
 
 ## Signing gate
 
-Routine releases must not be published until both the application and installer
-have a trusted Authenticode signature.
+Once SignPath Foundation access is configured, routine Windows releases must
+not be published until both the application and installer have a trusted
+Authenticode signature.
 
-The one permitted exception is the initial public artifact needed to apply for
-the SignPath Foundation OSS program. It must be marked **unsigned** in its
-release notes, pass every other release gate, and must not have its published
-assets replaced later. After SignPath approval, publish a new version containing
-the first signed build.
+Before Foundation access is approved and configured, a bootstrap release needed
+to establish and demonstrate the project may be published only when it is
+marked **unsigned** in its release notes and passes every other release gate.
+Published assets must not be replaced later. After SignPath approval, publish a
+new version containing the first signed build.
 
 SignPath requirements are documented in
 [`CODE_SIGNING_POLICY.md`](../CODE_SIGNING_POLICY.md). The GitHub Actions
