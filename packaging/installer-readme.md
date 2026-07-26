@@ -7,6 +7,7 @@ video.
 
 Automatic update checks run only after you start a post action. Shrink2Post
 does not install a background service, tray application, or scheduled task.
+You can also check manually from the About tab.
 
 The per-user installation:
 

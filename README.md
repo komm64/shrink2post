@@ -30,13 +30,14 @@ clipboard. Nothing is uploaded.
 - Tabbed Options/About window for X Premium limits, supporter credits, donation
   links, and library notices
 - Dedicated per-user output cache with Open and Clear controls in Options
-- Automatic updates checked only after a post action, at most once per day
+- Automatic updates checked only after a post action, at most once per day,
+  plus a manual check button in Windows About
 
 ## Install
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-win-Setup.exe)
-[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-0.2.0-linux-x64.tar.gz)
-[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.0/Shrink2Post-0.2.0-linux-arm64.tar.gz)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-win-Setup.exe)
+[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-0.2.1-linux-x64.tar.gz)
+[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-0.2.1-linux-arm64.tar.gz)
 
 ### Windows
 
@@ -55,7 +56,7 @@ Extract the archive, then install Shrink2Post and its per-user file-manager
 integration:
 
 ```sh
-tar -xzf Shrink2Post-0.2.0-linux-*.tar.gz
+tar -xzf Shrink2Post-0.2.1-linux-*.tar.gz
 cd Shrink2Post
 ./install-local.sh
 ```
@@ -86,7 +87,7 @@ Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
 and ARM64 archives with:
 
 ```powershell
-.\packaging\Build-LinuxRelease.ps1 -Version 0.2.0
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.1
 ```
 
 Artifacts are written below `artifacts/linux-<version>`. The archive's

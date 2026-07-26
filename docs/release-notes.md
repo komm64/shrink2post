@@ -1,17 +1,16 @@
-# Shrink2Post 0.2.0
+# Shrink2Post 0.2.1
 
-Shrink2Post now supports Linux alongside Windows.
+This patch makes size targeting more efficient and Windows updates more
+reliable.
 
-- Self-contained Linux x64 and ARM64 builds
-- Native video right-click integration for Dolphin/Krusader, Thunar,
-  PCManFM/PCManFM-Qt, Nautilus, Nemo, Caja, and Pantheon Files
-- Script and conditional Open With fallbacks for other Linux file managers
-- The same Discord, X, Bluesky, Square, and Shorts actions on both platforms
-- One-click processing followed by a file clipboard copy
-- Portable processing core separated from the Windows and Linux interfaces
-- Atomic Linux updates that also work while a clipboard-owning quick action is
-  still running
-- Existing Windows 10/11 Explorer integration and automatic updates retained
+- Size-capped presets now target 94% of the limit on the first pass
+- An oversize result is recalculated from its measured size with 5% retry
+  headroom
+- Automatic Windows updates are scheduled as soon as the download finishes,
+  even when the main window stays open
+- Failed update checks can retry instead of being suppressed for a day
+- About now includes a manual **Check for updates** button
+- Self-contained Linux x64 and ARM64 archives remain available
 
 ## Code signing policy
 

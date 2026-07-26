@@ -45,7 +45,7 @@ internal sealed class AppServices
             settings,
             executablePath);
         var fileClipboard = new WindowsFileClipboard();
-        var updates = new VelopackUpdateService(settings, shellIntegration);
+        var updates = new VelopackUpdateService(settings);
 
         return new AppServices(
             settings,

@@ -160,6 +160,18 @@ Require(
         lastSuccessfulCheckUtc: updateCheckTime.AddDays(-1),
         updateCheckTime),
     "A post action must check again after one day.");
+Require(
+    VideoProcessor.CalculateVideoBitrate(
+        targetBytes: 10_000_000,
+        durationSeconds: 60,
+        audioBitrateKbps: 96) == 1_157,
+    "The first pass must target 94% of the size limit.");
+Require(
+    VideoProcessor.CalculateRetryVideoBitrate(
+        videoBitrateKbps: 1_157,
+        targetBytes: 10_000_000,
+        resultBytes: 10_200_000) == 1_077,
+    "The measured retry must keep 5% safety headroom.");
 
 TestOutputCacheSafety();
 Require(
