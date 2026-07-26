@@ -16,7 +16,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Validate release request
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'version must use x.y.z SemVer syntax'
+          }
+
+      - name: Build Linux archives
+        shell: pwsh
+        run: >
+          ./packaging/Build-LinuxRelease.ps1
+          -Version $env:RELEASE_VERSION
+
+      - name: Test Linux release package
+        run: >
+          sh ./tests/linux-package-test.sh
+          "$PWD/artifacts/linux-${{ inputs.version }}/Shrink2Post-${{ inputs.version }}-linux-x64.tar.gz"
+
+      - name: Upload Linux release archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: Shrink2Post-${{ inputs.version }}-linux-release
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            artifacts/linux-${{ inputs.version }}/Shrink2Post-${{ inputs.version }}-linux-x64.tar.gz
+            artifacts/linux-${{ inputs.version }}/Shrink2Post-${{ inputs.version }}-linux-arm64.tar.gz
+
   package:
+    needs: linux
     runs-on: windows-latest
     env:
       VERSION_INPUT: ${{ inputs.version }}
@@ -93,11 +134,11 @@ jobs:
 
           "directory=$previous" >> $env:GITHUB_OUTPUT
 
-      - name: Build Linux archives
-        shell: pwsh
-        run: >
-          .\packaging\Build-LinuxRelease.ps1
-          -Version $env:RELEASE_VERSION
+      - name: Download Linux release archives
+        uses: actions/download-artifact@v8
+        with:
+          name: Shrink2Post-${{ env.RELEASE_VERSION }}-linux-release
+          path: artifacts/linux-${{ env.RELEASE_VERSION }}
 
       - name: Build Windows installer and update packages
         shell: pwsh
