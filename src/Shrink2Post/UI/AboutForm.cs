@@ -53,6 +53,10 @@ internal sealed class AboutForm : Form
         Margin = new Padding(8, 0, 0, 0),
     };
     private Button _closeButton = null!;
+    private readonly Button _contextMenuButton = new()
+    {
+        AutoSize = true,
+    };
     private readonly Label _cachePath = new()
     {
         AutoSize = true,
@@ -80,17 +84,19 @@ internal sealed class AboutForm : Form
         _discord20Mb.Checked = services.Settings.UseDiscord20MbLimit;
         _xPremium.Checked = services.Settings.HasXPremium;
         _automaticUpdates.Checked = services.Settings.AutomaticUpdatesEnabled;
+        RefreshContextMenuButton();
 
         Text = "Shrink2Post";
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         ClientSize = new Size(650, 590);
         MaximizeBox = false;
         MinimizeBox = false;
-        ShowInTaskbar = false;
+        ShowInTaskbar = true;
         Font = new Font("Segoe UI", 10);
 
         BuildLayout();
+        FormClosing += (_, _) => _services.Updates.QueueUpdateForExit();
     }
 
     private void BuildLayout()
@@ -137,11 +143,12 @@ internal sealed class AboutForm : Form
         var content = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            AutoScroll = true,
             ColumnCount = 1,
-            RowCount = 15,
+            RowCount = 20,
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 14; row++)
+        for (int row = 0; row < 19; row++)
         {
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
@@ -178,6 +185,32 @@ internal sealed class AboutForm : Form
             MaximumSize = new Size(560, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(24, 0, 0, 0),
+        });
+
+        content.Controls.Add(new Panel
+        {
+            Height = 1,
+            Dock = DockStyle.Top,
+            BackColor = SystemColors.ControlDark,
+            Margin = new Padding(0, 24, 0, 18),
+        });
+        content.Controls.Add(new Label
+        {
+            Text = "Explorer menu",
+            AutoSize = true,
+            Font = new Font(Font, FontStyle.Bold),
+            Margin = new Padding(0, 0, 0, 14),
+        });
+        _contextMenuButton.Margin = new Padding(0, 0, 0, 8);
+        _contextMenuButton.Click += (_, _) => ToggleContextMenu();
+        content.Controls.Add(_contextMenuButton);
+        content.Controls.Add(new Label
+        {
+            Text = "Adds Shrink2Post targets to the right-click menu for videos.",
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(0, 0, 0, 0),
         });
 
         content.Controls.Add(new Panel
@@ -280,42 +313,13 @@ internal sealed class AboutForm : Form
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        content.Controls.Add(SectionTitle("Supporters"));
-        content.Controls.Add(new PaletteCycleLabel
-        {
-            Text = "Huge thanks to everyone supporting komm64's work:",
-            Dock = DockStyle.Top,
-            Margin = new Padding(0, 4, 0, 12),
-        });
-        content.Controls.Add(BuildSupporterList(_supporters.Names));
-
-        string updatedText = _supporters.GeneratedAt is DateTimeOffset generatedAt
-            ? $"Supporter list updated {generatedAt:yyyy-MM-dd}"
-            : "Supporter list bundled with this build";
-        content.Controls.Add(new Label
-        {
-            Text = updatedText,
-            AutoSize = true,
-            Anchor = AnchorStyles.None,
-            ForeColor = SystemColors.GrayText,
-            Font = new Font(Font.FontFamily, 8.5f),
-            Margin = new Padding(0, 8, 0, 16),
-        });
-        content.Controls.Add(BuildDonateButtons());
-
-        content.Controls.Add(new Panel
-        {
-            Height = 1,
-            Dock = DockStyle.Top,
-            BackColor = SystemColors.ControlDark,
-            Margin = new Padding(0, 0, 0, 16),
-        });
         content.Controls.Add(SectionTitle("Shrink2Post"));
         content.Controls.Add(new Label
         {
             Text = $"Version {WinFormsApplication.ProductVersion}\n" +
                    "Right-click. Shrink. Paste.\n\n" +
-                   "Choose a social target from Windows Explorer.\n" +
+                   "To shrink a video, right-click it in Windows Explorer,\n" +
+                   "choose Shrink2Post, then choose a social target.\n" +
                    "The result is copied to the clipboard.\n\n" +
                    "Videos are processed locally. Nothing is uploaded.\n" +
                    "Shrink2Post does not run in the background.",
@@ -350,6 +354,36 @@ internal sealed class AboutForm : Form
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
         });
+
+        content.Controls.Add(new Panel
+        {
+            Height = 1,
+            Dock = DockStyle.Top,
+            BackColor = SystemColors.ControlDark,
+            Margin = new Padding(0, 8, 0, 16),
+        });
+        content.Controls.Add(SectionTitle("Supporters"));
+        content.Controls.Add(new PaletteCycleLabel
+        {
+            Text = "Huge thanks to everyone supporting komm64's work:",
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 4, 0, 12),
+        });
+        content.Controls.Add(BuildSupporterList(_supporters.Names));
+
+        string updatedText = _supporters.GeneratedAt is DateTimeOffset generatedAt
+            ? $"Supporter list updated {generatedAt:yyyy-MM-dd}"
+            : "Supporter list bundled with this build";
+        content.Controls.Add(new Label
+        {
+            Text = updatedText,
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            ForeColor = SystemColors.GrayText,
+            Font = new Font(Font.FontFamily, 8.5f),
+            Margin = new Padding(0, 8, 0, 16),
+        });
+        content.Controls.Add(BuildDonateButtons());
 
         page.Controls.Add(content);
         return page;
@@ -458,6 +492,39 @@ internal sealed class AboutForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
+    }
+
+    private void ToggleContextMenu()
+    {
+        try
+        {
+            if (_services.ShellIntegration.IsInstalled())
+            {
+                _services.ShellIntegration.Uninstall();
+            }
+            else
+            {
+                _services.ShellIntegration.Install();
+            }
+
+            RefreshContextMenuButton();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                this,
+                exception.Message,
+                "Shrink2Post Explorer menu",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
+    private void RefreshContextMenuButton()
+    {
+        _contextMenuButton.Text = _services.ShellIntegration.IsInstalled()
+            ? "Remove Explorer menu"
+            : "Add Explorer menu";
     }
 
     private async Task CheckForUpdatesAsync()

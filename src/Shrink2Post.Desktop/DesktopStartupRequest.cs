@@ -31,11 +31,8 @@ internal sealed record DesktopStartupRequest(
         bool showOptions = args.Contains(
             "--options",
             StringComparer.OrdinalIgnoreCase);
-        string? initialInput = args
-            .Where(argument => !argument.StartsWith("--", StringComparison.Ordinal))
-            .FirstOrDefault(File.Exists);
         return new DesktopStartupRequest(
-            initialInput is null ? null : Path.GetFullPath(initialInput),
+            InputPath: null,
             PresetId: null,
             AutoProcess: false,
             showOptions,

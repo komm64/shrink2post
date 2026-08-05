@@ -45,7 +45,7 @@ internal sealed class OptionsWindow : Window
         Height = 540;
         MinWidth = 540;
         MinHeight = 460;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Content = BuildLayout();
     }
 

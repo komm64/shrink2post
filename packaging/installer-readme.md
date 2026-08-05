@@ -5,6 +5,9 @@ Right-click a video, choose a target, and the post-ready result is copied to
 the clipboard. Processing happens locally and Shrink2Post never uploads your
 video.
 
+Launching Shrink2Post from the Start menu opens About with these instructions.
+Video selection and processing start from the Explorer right-click menu.
+
 Automatic update checks run only after you start a post action. Shrink2Post
 does not install a background service, tray application, or scheduled task.
 You can also check manually from the About tab.

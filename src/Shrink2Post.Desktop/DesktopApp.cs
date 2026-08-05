@@ -25,16 +25,18 @@ internal sealed class DesktopApp : Avalonia.Application
             var startup = DesktopStartupRequest.Parse(desktop.Args ?? []);
             IShellIntegration shellIntegration =
                 CreateShellIntegration(settings);
-            desktop.MainWindow = startup.AutoProcess
-                ? new QuickProcessWindow(
+            desktop.MainWindow = startup switch
+            {
+                { AutoProcess: true } => new QuickProcessWindow(
                     settings,
                     cache,
-                    startup)
-                : new MainWindow(
+                    startup),
+                { ShowOptions: true } => new OptionsWindow(
                     settings,
                     cache,
-                    startup,
-                    shellIntegration);
+                    shellIntegration),
+                _ => new AboutWindow(),
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

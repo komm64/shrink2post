@@ -16,6 +16,7 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private const string ModernPackageDirectoryName = "package";
     private const string ModernManifestFileName = "AppxManifest.xml";
     private const string ModernShellFileName = "Shrink2PostShell.dll";
+    private static readonly TimeSpan PowerShellTimeout = TimeSpan.FromSeconds(10);
     private const string SharedMenuKey =
         @"Software\Classes\" + SharedMenuName;
     private static readonly string[] Associations =
@@ -221,8 +222,6 @@ internal sealed class WindowsShellIntegration : IShellIntegration
                 + "Install Shrink2Post from a complete release package.");
         }
 
-        RemoveModernPackage();
-
         string escapedManifest = EscapePowerShellLiteral(manifestPath);
         string escapedDirectory = EscapePowerShellLiteral(directory);
         PowerShellResult result = RunPowerShell(
@@ -270,19 +269,20 @@ internal sealed class WindowsShellIntegration : IShellIntegration
         process.StartInfo.ArgumentList.Add(command);
 
         process.Start();
-        string standardOutput = process.StandardOutput.ReadToEnd();
-        string standardError = process.StandardError.ReadToEnd();
-        if (!process.WaitForExit(TimeSpan.FromSeconds(30)))
+        Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+        Task<string> standardError = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(PowerShellTimeout))
         {
             process.Kill(entireProcessTree: true);
+            process.WaitForExit();
             throw new TimeoutException(
                 "Windows took too long to update the Explorer extension.");
         }
 
         return new PowerShellResult(
             process.ExitCode,
-            standardOutput,
-            standardError);
+            standardOutput.GetAwaiter().GetResult(),
+            standardError.GetAwaiter().GetResult());
     }
 
     private static void EnsurePowerShellSucceeded(

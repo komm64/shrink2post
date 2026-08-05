@@ -85,8 +85,8 @@ internal static class Program
             return;
         }
 
-        string? initialInputPath = args.FirstOrDefault(File.Exists);
-        WinFormsApplication.Run(new MainForm(initialInputPath, services));
+        WinFormsApplication.Run(
+            new AboutForm(services, AboutFormTab.About));
     }
 
     private static void TryRunVelopackHook(Action action)

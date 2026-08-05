@@ -174,9 +174,10 @@ current user. Right-click a video, select **Shrink2Post** in the primary Windows
 11 context menu, and choose a preset from its submenu. Processing starts
 immediately and the resulting file is copied to the clipboard. A compatible
 classic submenu remains available under **Show more options** and on Windows 10.
-The submenu also provides **Options…** after a separator; About remains available
-from Options and the main window. Options and About open the same tabbed window
-at the relevant tab.
+The submenu also provides **Options…** after a separator. Launching Shrink2Post
+normally opens About with these right-click instructions; video selection and
+processing start from the file-manager menu rather than a standalone picker.
+On Windows, Options and About share the same tabbed window.
 
 Development builds register the Windows 11 integration as a loose sparse
 package. Release builds package the same extension with Velopack. See
