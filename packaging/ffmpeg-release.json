@@ -1,7 +1,7 @@
 {
   "version": "8.1.2",
   "build": "8.1.2-essentials_build-www.gyan.dev",
-  "archive_url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+  "archive_url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip",
   "archive_sha256": "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec",
   "source_commit": "38b88335f99e76ed89ff3c93f877fdefce736c13",
   "source_archive_url": "https://github.com/FFmpeg/FFmpeg/archive/38b88335f99e76ed89ff3c93f877fdefce736c13.zip"
