@@ -1,15 +1,12 @@
-# Shrink2Post 0.2.1
+# Shrink2Post 0.2.2
 
-This patch makes size targeting more efficient and Windows updates more
-reliable.
+This patch prepares Shrink2Post for Discord's larger upload limit while keeping
+the current limit safe by default.
 
-- Size-capped presets now target 94% of the limit on the first pass
-- An oversize result is recalculated from its measured size with 5% retry
-  headroom
-- Automatic Windows updates are scheduled as soon as the download finishes,
-  even when the main window stays open
-- Failed update checks can retry instead of being suppressed for a day
-- About now includes a manual **Check for updates** button
+- Discord continues to target 10 MB by default
+- Options now includes an opt-in 20 MB Discord upload limit
+- Preset names and Windows and Linux file-manager menus show the active limit
+- Existing installed commands remain compatible when switching limits
 - Self-contained Linux x64 and ARM64 archives remain available
 
 ## Code signing policy

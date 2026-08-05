@@ -11,7 +11,7 @@ clipboard. Nothing is uploaded.
 
 ## Features
 
-- Discord preset targeting a file size below 10 MB
+- Discord preset targeting 10 MB by default, with an optional 20 MB limit
 - X preset using standard or Premium limits and converting unsupported formats
 - Bluesky preset targeting 300 MB, 3 minutes, and at most 30 fps
 - Square 1:1 output with a blurred background
@@ -27,17 +27,17 @@ clipboard. Nothing is uploaded.
 - A 10-minute input limit checked before encoding
 - Original-file clipboard copy only when both size and format are compatible
 - Shared MP4/H.264/AAC compatibility checks across every preset
-- Tabbed Options/About window for X Premium limits, supporter credits, donation
-  links, and library notices
+- Tabbed Options/About window for Discord and X upload limits, supporter
+  credits, donation links, and library notices
 - Dedicated per-user output cache with Open and Clear controls in Options
 - Automatic updates checked only after a post action, at most once per day,
   plus a manual check button in Windows About
 
 ## Install
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-win-Setup.exe)
-[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-0.2.1-linux-x64.tar.gz)
-[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.1/Shrink2Post-0.2.1-linux-arm64.tar.gz)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.2/Shrink2Post-win-Setup.exe)
+[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.2/Shrink2Post-0.2.2-linux-x64.tar.gz)
+[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.2/Shrink2Post-0.2.2-linux-arm64.tar.gz)
 
 ### Windows
 
@@ -56,7 +56,7 @@ Extract the archive, then install Shrink2Post and its per-user file-manager
 integration:
 
 ```sh
-tar -xzf Shrink2Post-0.2.1-linux-*.tar.gz
+tar -xzf Shrink2Post-0.2.2-linux-*.tar.gz
 cd Shrink2Post
 ./install-local.sh
 ```
@@ -87,7 +87,7 @@ Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
 and ARM64 archives with:
 
 ```powershell
-.\packaging\Build-LinuxRelease.ps1 -Version 0.2.1
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.2
 ```
 
 Artifacts are written below `artifacts/linux-<version>`. The archive's

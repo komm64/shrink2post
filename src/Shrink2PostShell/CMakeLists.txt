@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(Shrink2PostShell LANGUAGES CXX)
 
-set(SHRINK2POST_VERSION "0.2.1" CACHE STRING "Shrink2Post release version")
+set(SHRINK2POST_VERSION "0.2.2" CACHE STRING "Shrink2Post release version")
 if(NOT SHRINK2POST_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
     message(FATAL_ERROR "SHRINK2POST_VERSION must use x.y.z syntax")
 endif()

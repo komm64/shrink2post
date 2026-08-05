@@ -14,6 +14,10 @@ internal sealed class OptionsWindow : Window
     private readonly OutputCache _outputCache;
     private readonly IShellIntegration _shellIntegration;
     private readonly Button _shellIntegrationButton = new();
+    private readonly CheckBox _discord20Mb = new()
+    {
+        Content = "Use Discord's 20 MB upload limit",
+    };
     private readonly CheckBox _xPremium = new()
     {
         Content = "Use X Premium upload limits",
@@ -31,6 +35,7 @@ internal sealed class OptionsWindow : Window
         _settings = settings;
         _outputCache = outputCache;
         _shellIntegration = shellIntegration;
+        _discord20Mb.IsChecked = settings.UseDiscord20MbLimit;
         _xPremium.IsChecked = settings.HasXPremium;
         RefreshShellIntegrationButton();
 
@@ -51,6 +56,15 @@ internal sealed class OptionsWindow : Window
             Spacing = 10,
         };
         content.Children.Add(SectionTitle("Posting services"));
+        content.Children.Add(_discord20Mb);
+        content.Children.Add(new TextBlock
+        {
+            Text = "Targets Discord's 20 MB upload limit. Leave this off if "
+                + "your account is still limited to 10 MB.",
+            Foreground = Brushes.Gray,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(24, 0, 0, 8),
+        });
         content.Children.Add(_xPremium);
         content.Children.Add(new TextBlock
         {
@@ -120,6 +134,7 @@ internal sealed class OptionsWindow : Window
         {
             try
             {
+                _settings.UseDiscord20MbLimit = _discord20Mb.IsChecked == true;
                 _settings.HasXPremium = _xPremium.IsChecked == true;
                 _shellIntegration.RefreshCommands();
                 Close();
@@ -162,6 +177,7 @@ internal sealed class OptionsWindow : Window
             }
             else
             {
+                _settings.UseDiscord20MbLimit = _discord20Mb.IsChecked == true;
                 _settings.HasXPremium = _xPremium.IsChecked == true;
                 _shellIntegration.Install();
             }

@@ -147,7 +147,9 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private void AddPresetCommands(RegistryKey shell)
     {
         VideoPreset[] presets = VideoPreset
-            .ExplorerPresets(_settings.HasXPremium)
+            .ExplorerPresets(
+                _settings.HasXPremium,
+                _settings.UseDiscord20MbLimit)
             .ToArray();
         for (int index = 0; index < presets.Length; index++)
         {

@@ -150,6 +150,7 @@ internal sealed class MainForm : Form
         {
             using var about = new AboutForm(_services);
             about.ShowDialog(this);
+            PopulatePresets();
         };
         actionRow.Controls.Add(aboutButton, 1, 0);
 
@@ -168,13 +169,20 @@ internal sealed class MainForm : Form
 
     private void PopulatePresets()
     {
+        string? selectedId = (_preset.SelectedItem as VideoPreset)?.Id;
+        _preset.Items.Clear();
         foreach (VideoPreset preset in VideoPreset.ForSettings(
-                     _services.Settings.HasXPremium))
+                     _services.Settings.HasXPremium,
+                     _services.Settings.UseDiscord20MbLimit))
         {
             _preset.Items.Add(preset);
         }
 
-        _preset.SelectedIndex = 0;
+        _preset.SelectedItem = _preset.Items
+                                   .Cast<VideoPreset>()
+                                   .FirstOrDefault(
+                                       preset => preset.Id == selectedId)
+                               ?? _preset.Items[0];
     }
 
     private void SetInput(string? path)

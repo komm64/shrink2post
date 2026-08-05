@@ -8,7 +8,7 @@ jobs:
   portable-core:
     runs-on: ubuntu-latest
     env:
-      BUILD_VERSION: 0.2.1
+      BUILD_VERSION: 0.2.2
     permissions:
       contents: read
 

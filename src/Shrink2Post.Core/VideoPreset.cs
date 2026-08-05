@@ -24,10 +24,18 @@ public sealed record VideoPreset(
     long? TargetBytes = null,
     double? MaximumDurationSeconds = null)
 {
+    // Keep the original ID so installed shell commands continue to resolve.
+    public const string DiscordId = "discord-10mb";
     public const string XId = "x";
 
-    public static IReadOnlyList<VideoPreset> ForSettings(bool hasXPremium)
+    public static IReadOnlyList<VideoPreset> ForSettings(
+        bool hasXPremium,
+        bool useDiscord20MbLimit = false)
     {
+        long discordTargetBytes = useDiscord20MbLimit
+            ? 20_000_000
+            : 10_000_000;
+        string discordLimit = useDiscord20MbLimit ? "20 MB" : "10 MB";
         long xTargetBytes = hasXPremium ? 16_000_000_000 : 512_000_000;
         double xMaximumDurationSeconds = hasXPremium ? 4 * 60 * 60 : 140;
         string xName = hasXPremium
@@ -40,13 +48,13 @@ public sealed record VideoPreset(
         return
         [
             new(
-                "discord-10mb",
-                "Discord — under 10 MB",
-                "Keeps compatible files under 10 MB; converts or compresses the rest.",
+                DiscordId,
+                $"Discord — under {discordLimit}",
+                $"Keeps compatible files under {discordLimit}; converts or compresses the rest.",
                 "discord",
                 CanvasMode.Original,
                 CompatibilityProfile.PostSafeMp4,
-                10_000_000),
+                discordTargetBytes),
             new(
                 XId,
                 xName,
@@ -83,8 +91,10 @@ public sealed record VideoPreset(
         ];
     }
 
-    public static IEnumerable<VideoPreset> ExplorerPresets(bool hasXPremium) =>
-        ForSettings(hasXPremium);
+    public static IEnumerable<VideoPreset> ExplorerPresets(
+        bool hasXPremium,
+        bool useDiscord20MbLimit = false) =>
+        ForSettings(hasXPremium, useDiscord20MbLimit);
 
     public override string ToString() => Name;
 }

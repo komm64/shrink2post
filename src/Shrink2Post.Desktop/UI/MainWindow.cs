@@ -209,7 +209,8 @@ internal sealed class MainWindow : Window
         string? requestedId = selectedId
             ?? (_preset.SelectedItem as VideoPreset)?.Id;
         IReadOnlyList<VideoPreset> presets = VideoPreset.ForSettings(
-            _settings.HasXPremium);
+            _settings.HasXPremium,
+            _settings.UseDiscord20MbLimit);
         _preset.ItemsSource = presets;
         _preset.SelectedItem = presets.FirstOrDefault(
                                    preset => preset.Id.Equals(

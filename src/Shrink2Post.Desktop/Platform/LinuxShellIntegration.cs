@@ -86,7 +86,8 @@ internal sealed class LinuxShellIntegration : IShellIntegration
     public void Install()
     {
         IReadOnlyList<VideoPreset> presets = VideoPreset.ExplorerPresets(
-            _settings.HasXPremium).ToArray();
+            _settings.HasXPremium,
+            _settings.UseDiscord20MbLimit).ToArray();
         XDocument thunarDocument = BuildThunarDocument(presets);
 
         WriteDesktopApplication();
@@ -593,6 +594,12 @@ internal sealed class LinuxShellIntegration : IShellIntegration
     {
         foreach (string directory in ScriptDirectories())
         {
+            DeleteFile(Path.Combine(
+                directory,
+                DiscordScriptFileName(use20MbLimit: false)));
+            DeleteFile(Path.Combine(
+                directory,
+                DiscordScriptFileName(use20MbLimit: true)));
             foreach (VideoPreset preset in presets)
             {
                 string path = Path.Combine(
@@ -735,7 +742,8 @@ internal sealed class LinuxShellIntegration : IShellIntegration
         }
 
         foreach (VideoPreset preset in VideoPreset.ExplorerPresets(
-                     _settings.HasXPremium))
+                     _settings.HasXPremium,
+                     _settings.UseDiscord20MbLimit))
         {
             string id = DesktopId(preset.Id);
             yield return Path.Combine(
@@ -755,6 +763,12 @@ internal sealed class LinuxShellIntegration : IShellIntegration
 
         foreach (string directory in ScriptDirectories())
         {
+            yield return Path.Combine(
+                directory,
+                DiscordScriptFileName(use20MbLimit: false));
+            yield return Path.Combine(
+                directory,
+                DiscordScriptFileName(use20MbLimit: true));
             yield return Path.Combine(directory, "Options");
         }
     }
@@ -815,17 +829,22 @@ internal sealed class LinuxShellIntegration : IShellIntegration
     }
 
     private static string ScriptFileName(VideoPreset preset) =>
-        $"{DesktopId(preset.Id)} — {SafeFileName(ScriptLabel(preset.Id))}";
+        $"{DesktopId(preset.Id)} — {SafeFileName(ScriptLabel(preset))}";
 
-    private static string ScriptLabel(string presetId) =>
-        presetId switch
+    private static string DiscordScriptFileName(bool use20MbLimit) =>
+        $"{DesktopId(VideoPreset.DiscordId)} — Discord under "
+            + $"{(use20MbLimit ? 20 : 10)} MB";
+
+    private static string ScriptLabel(VideoPreset preset) =>
+        preset.Id switch
         {
-            "discord-10mb" => "Discord under 10 MB",
+            VideoPreset.DiscordId =>
+                $"Discord under {preset.TargetBytes / 1_000_000} MB",
             VideoPreset.XId => "X",
             "bluesky-300mb" => "Bluesky under 300 MB",
             "square-blur" => "Square 1:1",
             "vertical-blur" => "Shorts 9:16",
-            _ => presetId,
+            _ => preset.Id,
         };
 
     private static string SafeFileName(string value)

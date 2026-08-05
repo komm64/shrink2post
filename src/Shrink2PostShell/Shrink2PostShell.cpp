@@ -55,19 +55,29 @@ constexpr std::array<std::wstring_view, 7> VideoExtensions = {
     L".wmv",
 };
 
-bool HasXPremium()
+bool ReadBooleanSetting(const wchar_t* valueName)
 {
     DWORD value = 0;
     DWORD valueSize = sizeof(value);
     const LSTATUS status = RegGetValueW(
         HKEY_CURRENT_USER,
         L"Software\\komm64\\Shrink2Post",
-        L"XPremium",
+        valueName,
         RRF_RT_REG_DWORD,
         nullptr,
         &value,
         &valueSize);
     return status == ERROR_SUCCESS && value != 0;
+}
+
+bool HasXPremium()
+{
+    return ReadBooleanSetting(L"XPremium");
+}
+
+bool UsesDiscord20MbLimit()
+{
+    return ReadBooleanSetting(L"Discord20MB");
 }
 
 std::vector<CommandKind> BuildChildCommands()
@@ -289,7 +299,11 @@ public:
         case CommandKind::Root:
             return DuplicateString(L"Shrink2Post", name);
         case CommandKind::Discord:
-            return DuplicateString(L"Discord — under 10 MB", name);
+            return DuplicateString(
+                UsesDiscord20MbLimit()
+                    ? L"Discord — under 20 MB"
+                    : L"Discord — under 10 MB",
+                name);
         case CommandKind::X:
             return DuplicateString(
                 HasXPremium()

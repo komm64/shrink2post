@@ -2,6 +2,8 @@ namespace Shrink2Post.Application;
 
 public interface IAppSettings
 {
+    bool UseDiscord20MbLimit { get; set; }
+
     bool HasXPremium { get; set; }
 
     bool AutomaticUpdatesEnabled { get; set; }

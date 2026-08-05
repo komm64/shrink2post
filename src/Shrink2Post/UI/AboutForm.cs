@@ -19,6 +19,11 @@ internal sealed class AboutForm : Form
     private readonly AppServices _services;
     private readonly SupporterData _supporters;
     private readonly AboutFormTab _initialTab;
+    private readonly CheckBox _discord20Mb = new()
+    {
+        Text = "Use Discord's 20 MB upload limit",
+        AutoSize = true,
+    };
     private readonly CheckBox _xPremium = new()
     {
         Text = "Use X Premium upload limits",
@@ -72,6 +77,7 @@ internal sealed class AboutForm : Form
         _services = services;
         _supporters = supporters;
         _initialTab = initialTab;
+        _discord20Mb.Checked = services.Settings.UseDiscord20MbLimit;
         _xPremium.Checked = services.Settings.HasXPremium;
         _automaticUpdates.Checked = services.Settings.AutomaticUpdatesEnabled;
 
@@ -132,10 +138,10 @@ internal sealed class AboutForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 13,
+            RowCount = 15,
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 12; row++)
+        for (int row = 0; row < 14; row++)
         {
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
@@ -148,6 +154,18 @@ internal sealed class AboutForm : Form
             AutoSize = true,
             Font = new Font(Font, FontStyle.Bold),
             Margin = new Padding(0, 0, 0, 14),
+        });
+
+        _discord20Mb.Margin = new Padding(0, 0, 0, 8);
+        content.Controls.Add(_discord20Mb);
+        content.Controls.Add(new Label
+        {
+            Text = "Targets Discord's 20 MB upload limit. Leave this off if "
+                + "your account is still limited to 10 MB.",
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(24, 0, 0, 14),
         });
 
         _xPremium.Margin = new Padding(0, 0, 0, 8);
@@ -424,6 +442,7 @@ internal sealed class AboutForm : Form
     {
         try
         {
+            _services.Settings.UseDiscord20MbLimit = _discord20Mb.Checked;
             _services.Settings.HasXPremium = _xPremium.Checked;
             _services.Settings.AutomaticUpdatesEnabled = _automaticUpdates.Checked;
             _services.ShellIntegration.RefreshCommands();

@@ -20,6 +20,12 @@ internal sealed class JsonAppSettings : IAppSettings
         _data = Read(settingsPath);
     }
 
+    public bool UseDiscord20MbLimit
+    {
+        get => Read(data => data.UseDiscord20MbLimit);
+        set => Update(data => data with { UseDiscord20MbLimit = value });
+    }
+
     public bool HasXPremium
     {
         get => Read(data => data.HasXPremium);
@@ -140,12 +146,14 @@ internal sealed class JsonAppSettings : IAppSettings
     }
 
     private sealed record SettingsData(
+        bool UseDiscord20MbLimit,
         bool HasXPremium,
         bool AutomaticUpdatesEnabled,
         bool ShellIntegrationEnabled,
         DateTimeOffset? LastUpdateCheckUtc)
     {
         public static SettingsData Default { get; } = new(
+            UseDiscord20MbLimit: false,
             HasXPremium: false,
             AutomaticUpdatesEnabled: false,
             ShellIntegrationEnabled: false,
