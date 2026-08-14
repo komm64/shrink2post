@@ -7,16 +7,18 @@ namespace Shrink2Post.Platform.Windows;
 internal sealed class RegistryAppSettings : IAppSettings
 {
     private const string RegistryKeyPath = @"Software\komm64\Shrink2Post";
-    private const string Discord20MbValueName = "Discord20MB";
+    // A new value name so the retired Discord20MB preference cannot keep an
+    // existing installation on the old 10 MB target.
+    private const string Discord10MbValueName = "Discord10MB";
     private const string XPremiumValueName = "XPremium";
     private const string AutomaticUpdatesValueName = "AutomaticUpdates";
     private const string ExplorerMenuValueName = "ExplorerMenu";
     private const string LastUpdateCheckValueName = "LastUpdateCheckUtc";
 
-    public bool UseDiscord20MbLimit
+    public bool UseDiscord10MbFallback
     {
-        get => ReadBoolean(Discord20MbValueName, defaultValue: false);
-        set => WriteBoolean(Discord20MbValueName, value);
+        get => ReadBoolean(Discord10MbValueName, defaultValue: false);
+        set => WriteBoolean(Discord10MbValueName, value);
     }
 
     public bool HasXPremium

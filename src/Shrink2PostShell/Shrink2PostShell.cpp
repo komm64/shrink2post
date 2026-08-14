@@ -75,9 +75,9 @@ bool HasXPremium()
     return ReadBooleanSetting(L"XPremium");
 }
 
-bool UsesDiscord20MbLimit()
+bool UsesDiscord10MbFallback()
 {
-    return ReadBooleanSetting(L"Discord20MB");
+    return ReadBooleanSetting(L"Discord10MB");
 }
 
 std::vector<CommandKind> BuildChildCommands()
@@ -300,9 +300,9 @@ public:
             return DuplicateString(L"Shrink2Post", name);
         case CommandKind::Discord:
             return DuplicateString(
-                UsesDiscord20MbLimit()
-                    ? L"Discord — under 20 MB"
-                    : L"Discord — under 10 MB",
+                UsesDiscord10MbFallback()
+                    ? L"Discord — under 10 MB"
+                    : L"Discord — under 20 MB",
                 name);
         case CommandKind::X:
             return DuplicateString(

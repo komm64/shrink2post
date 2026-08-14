@@ -1,6 +1,6 @@
 # Video platform release checklist
 
-Last reviewed: 2026-08-05
+Last reviewed: 2026-08-15
 
 Platform limits change independently of Shrink2Post. Before every public
 release, open every primary source below and compare it with:
@@ -19,7 +19,7 @@ source is available.
 
 | Preset | Sources to re-check | Shrink2Post contract |
 |---|---|---|
-| Discord | [File Attachments FAQ](https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ) | Default free/non-Nitro target is 10,000,000 bytes. An opt-in setting targets 20,000,000 bytes for accounts included in a larger-limit experiment. Discord documents MOV and MP4, including H.264 video. Shrink2Post emits the conservative shared MP4/H.264 High/AAC-LC profile. Verify both available limits every release. |
+| Discord | [File Attachments FAQ](https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ) | Default free/non-Nitro target is 20,000,000 bytes after Discord raised the free limit from 10 MB in August 2026. An opt-in emergency fallback targets 10,000,000 bytes for destinations still capped at 10 MB. Discord documents MOV and MP4, including H.264 video. Shrink2Post emits the conservative shared MP4/H.264 High/AAC-LC profile. Verify both available limits every release. |
 | X | [Media upload best practices](https://docs.x.com/x-api/media/quickstart/best-practices), [web/Premium limits](https://help.x.com/en/using-x/x-videos) | MP4, H.264 High Profile, YUV 4:2:0, progressive scan, closed GOP, AAC-LC mono/stereo, up to 60 fps. Standard target: 512,000,000 bytes and 140 seconds. Premium target: 16,000,000,000 bytes; Shrink2Post's separate safety limit remains 10 minutes. The older web-help table still says 40 fps; Shrink2Post intentionally follows the newer API best-practices value of 60 fps. |
 | Bluesky | [Current social-app constants](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) | Official client constants: 300,000,000 bytes, 180 seconds, and MP4/MPEG/WebM/QuickTime/GIF MIME inputs. Shrink2Post normalizes to the shared MP4 profile and caps output at 30 fps. No authoritative Bluesky frame-rate document was found; 30 fps is an empirical reliability rule and must be re-tested on bsky.app before release. |
 | YouTube Shorts | [Shorts eligibility](https://support.google.com/youtube/answer/15424877?hl=en), [recommended upload encoding](https://support.google.com/youtube/answer/1722171?rd=1) | Vertical 1080x1920 MP4, at most 180 seconds. H.264 High, progressive, closed GOP, YUV 4:2:0, AAC-LC. YouTube recommends preserving the source frame rate and recognizes common rates through 60 fps, so Shrink2Post does not impose a Shorts frame-rate cap. |
@@ -57,8 +57,8 @@ three-minute Shorts source before a coordinated Shrink2Post/Tutti release.
       60 fps, yuv420p, progressive video and AAC-LC stereo audio.
 - [ ] Convert the same WebM with Bluesky; verify the same profile at 30 fps.
 - [ ] Verify a compatible under-limit MP4 is reused without encoding.
-- [ ] Verify default Discord output is strictly below 10,000,000 bytes and
-      opt-in output is strictly below 20,000,000 bytes.
+- [ ] Verify default Discord output is strictly below 20,000,000 bytes and
+      fallback output is strictly below 10,000,000 bytes.
 - [ ] Verify Shorts rejects video over 180 seconds and produces 1080x1920.
 - [ ] Run the Tutti clipboard-paste preview flow above.
 - [ ] Install the exact CI artifact intended for release and re-check the

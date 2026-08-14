@@ -83,7 +83,7 @@ python3 -m py_compile \
     "$XDG_DATA_HOME/caja-python/extensions/shrink2post.py"
 
 sh -n \
-    "$XDG_DATA_HOME/nautilus/scripts/Shrink2Post/discord_10mb — Discord under 10 MB"
+    "$XDG_DATA_HOME/nautilus/scripts/Shrink2Post/discord_10mb — Discord under 20 MB"
 
 python3 - "$XDG_CONFIG_HOME/Thunar/uca.xml" <<'PY'
 import sys

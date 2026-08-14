@@ -123,7 +123,7 @@ internal static class Program
         VideoPreset? requestedPreset = VideoPreset
             .ForSettings(
                 settings.HasXPremium,
-                settings.UseDiscord20MbLimit)
+                settings.UseDiscord10MbFallback)
             .FirstOrDefault(
                 candidate => candidate.Id.Equals(
                     requestedId,

@@ -150,7 +150,7 @@ internal sealed class WindowsShellIntegration : IShellIntegration
         VideoPreset[] presets = VideoPreset
             .ExplorerPresets(
                 _settings.HasXPremium,
-                _settings.UseDiscord20MbLimit)
+                _settings.UseDiscord10MbFallback)
             .ToArray();
         for (int index = 0; index < presets.Length; index++)
         {

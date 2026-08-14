@@ -25,17 +25,18 @@ public sealed record VideoPreset(
     double? MaximumDurationSeconds = null)
 {
     // Keep the original ID so installed shell commands continue to resolve.
+    // It no longer describes the active limit, which now defaults to 20 MB.
     public const string DiscordId = "discord-10mb";
     public const string XId = "x";
 
     public static IReadOnlyList<VideoPreset> ForSettings(
         bool hasXPremium,
-        bool useDiscord20MbLimit = false)
+        bool useDiscord10MbFallback = false)
     {
-        long discordTargetBytes = useDiscord20MbLimit
-            ? 20_000_000
-            : 10_000_000;
-        string discordLimit = useDiscord20MbLimit ? "20 MB" : "10 MB";
+        long discordTargetBytes = useDiscord10MbFallback
+            ? 10_000_000
+            : 20_000_000;
+        string discordLimit = useDiscord10MbFallback ? "10 MB" : "20 MB";
         long xTargetBytes = hasXPremium ? 16_000_000_000 : 512_000_000;
         double xMaximumDurationSeconds = hasXPremium ? 4 * 60 * 60 : 140;
         string xName = hasXPremium
@@ -93,8 +94,8 @@ public sealed record VideoPreset(
 
     public static IEnumerable<VideoPreset> ExplorerPresets(
         bool hasXPremium,
-        bool useDiscord20MbLimit = false) =>
-        ForSettings(hasXPremium, useDiscord20MbLimit);
+        bool useDiscord10MbFallback = false) =>
+        ForSettings(hasXPremium, useDiscord10MbFallback);
 
     public override string ToString() => Name;
 }

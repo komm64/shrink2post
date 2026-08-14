@@ -20,10 +20,10 @@ internal sealed class JsonAppSettings : IAppSettings
         _data = Read(settingsPath);
     }
 
-    public bool UseDiscord20MbLimit
+    public bool UseDiscord10MbFallback
     {
-        get => Read(data => data.UseDiscord20MbLimit);
-        set => Update(data => data with { UseDiscord20MbLimit = value });
+        get => Read(data => data.UseDiscord10MbFallback);
+        set => Update(data => data with { UseDiscord10MbFallback = value });
     }
 
     public bool HasXPremium
@@ -145,15 +145,17 @@ internal sealed class JsonAppSettings : IAppSettings
         }
     }
 
+    // UseDiscord10MbFallback replaces the retired UseDiscord20MbLimit member.
+    // An existing settings file therefore reverts to the 20 MB default.
     private sealed record SettingsData(
-        bool UseDiscord20MbLimit,
+        bool UseDiscord10MbFallback,
         bool HasXPremium,
         bool AutomaticUpdatesEnabled,
         bool ShellIntegrationEnabled,
         DateTimeOffset? LastUpdateCheckUtc)
     {
         public static SettingsData Default { get; } = new(
-            UseDiscord20MbLimit: false,
+            UseDiscord10MbFallback: false,
             HasXPremium: false,
             AutomaticUpdatesEnabled: false,
             ShellIntegrationEnabled: false,

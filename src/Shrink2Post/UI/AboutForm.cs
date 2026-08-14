@@ -19,9 +19,9 @@ internal sealed class AboutForm : Form
     private readonly AppServices _services;
     private readonly SupporterData _supporters;
     private readonly AboutFormTab _initialTab;
-    private readonly CheckBox _discord20Mb = new()
+    private readonly CheckBox _discord10MbFallback = new()
     {
-        Text = "Use Discord's 20 MB upload limit",
+        Text = "Fall back to Discord's 10 MB upload limit",
         AutoSize = true,
     };
     private readonly CheckBox _xPremium = new()
@@ -81,7 +81,7 @@ internal sealed class AboutForm : Form
         _services = services;
         _supporters = supporters;
         _initialTab = initialTab;
-        _discord20Mb.Checked = services.Settings.UseDiscord20MbLimit;
+        _discord10MbFallback.Checked = services.Settings.UseDiscord10MbFallback;
         _xPremium.Checked = services.Settings.HasXPremium;
         _automaticUpdates.Checked = services.Settings.AutomaticUpdatesEnabled;
         RefreshContextMenuButton();
@@ -163,12 +163,13 @@ internal sealed class AboutForm : Form
             Margin = new Padding(0, 0, 0, 14),
         });
 
-        _discord20Mb.Margin = new Padding(0, 0, 0, 8);
-        content.Controls.Add(_discord20Mb);
+        _discord10MbFallback.Margin = new Padding(0, 0, 0, 8);
+        content.Controls.Add(_discord10MbFallback);
         content.Controls.Add(new Label
         {
-            Text = "Targets Discord's 20 MB upload limit. Leave this off if "
-                + "your account is still limited to 10 MB.",
+            Text = "Discord targets 20 MB. Turn this on only as an emergency "
+                + "fallback when an upload is rejected and the destination is "
+                + "still limited to 10 MB.",
             AutoSize = true,
             MaximumSize = new Size(560, 0),
             ForeColor = SystemColors.GrayText,
@@ -476,7 +477,7 @@ internal sealed class AboutForm : Form
     {
         try
         {
-            _services.Settings.UseDiscord20MbLimit = _discord20Mb.Checked;
+            _services.Settings.UseDiscord10MbFallback = _discord10MbFallback.Checked;
             _services.Settings.HasXPremium = _xPremium.Checked;
             _services.Settings.AutomaticUpdatesEnabled = _automaticUpdates.Checked;
             _services.ShellIntegration.RefreshCommands();

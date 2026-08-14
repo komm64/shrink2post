@@ -87,7 +87,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
     {
         IReadOnlyList<VideoPreset> presets = VideoPreset.ExplorerPresets(
             _settings.HasXPremium,
-            _settings.UseDiscord20MbLimit).ToArray();
+            _settings.UseDiscord10MbFallback).ToArray();
         XDocument thunarDocument = BuildThunarDocument(presets);
 
         WriteDesktopApplication();
@@ -743,7 +743,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
 
         foreach (VideoPreset preset in VideoPreset.ExplorerPresets(
                      _settings.HasXPremium,
-                     _settings.UseDiscord20MbLimit))
+                     _settings.UseDiscord10MbFallback))
         {
             string id = DesktopId(preset.Id);
             yield return Path.Combine(

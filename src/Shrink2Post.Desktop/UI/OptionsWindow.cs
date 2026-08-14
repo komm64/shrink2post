@@ -14,9 +14,9 @@ internal sealed class OptionsWindow : Window
     private readonly OutputCache _outputCache;
     private readonly IShellIntegration _shellIntegration;
     private readonly Button _shellIntegrationButton = new();
-    private readonly CheckBox _discord20Mb = new()
+    private readonly CheckBox _discord10MbFallback = new()
     {
-        Content = "Use Discord's 20 MB upload limit",
+        Content = "Fall back to Discord's 10 MB upload limit",
     };
     private readonly CheckBox _xPremium = new()
     {
@@ -35,7 +35,7 @@ internal sealed class OptionsWindow : Window
         _settings = settings;
         _outputCache = outputCache;
         _shellIntegration = shellIntegration;
-        _discord20Mb.IsChecked = settings.UseDiscord20MbLimit;
+        _discord10MbFallback.IsChecked = settings.UseDiscord10MbFallback;
         _xPremium.IsChecked = settings.HasXPremium;
         RefreshShellIntegrationButton();
 
@@ -56,11 +56,12 @@ internal sealed class OptionsWindow : Window
             Spacing = 10,
         };
         content.Children.Add(SectionTitle("Posting services"));
-        content.Children.Add(_discord20Mb);
+        content.Children.Add(_discord10MbFallback);
         content.Children.Add(new TextBlock
         {
-            Text = "Targets Discord's 20 MB upload limit. Leave this off if "
-                + "your account is still limited to 10 MB.",
+            Text = "Discord targets 20 MB. Turn this on only as an emergency "
+                + "fallback when an upload is rejected and the destination is "
+                + "still limited to 10 MB.",
             Foreground = Brushes.Gray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(24, 0, 0, 8),
@@ -134,7 +135,8 @@ internal sealed class OptionsWindow : Window
         {
             try
             {
-                _settings.UseDiscord20MbLimit = _discord20Mb.IsChecked == true;
+                _settings.UseDiscord10MbFallback =
+                    _discord10MbFallback.IsChecked == true;
                 _settings.HasXPremium = _xPremium.IsChecked == true;
                 _shellIntegration.RefreshCommands();
                 Close();
@@ -177,7 +179,8 @@ internal sealed class OptionsWindow : Window
             }
             else
             {
-                _settings.UseDiscord20MbLimit = _discord20Mb.IsChecked == true;
+                _settings.UseDiscord10MbFallback =
+                    _discord10MbFallback.IsChecked == true;
                 _settings.HasXPremium = _xPremium.IsChecked == true;
                 _shellIntegration.Install();
             }

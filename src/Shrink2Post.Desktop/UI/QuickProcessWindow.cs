@@ -107,7 +107,7 @@ internal sealed class QuickProcessWindow : Window
             VideoPreset preset = VideoPreset
                 .ForSettings(
                     _settings.HasXPremium,
-                    _settings.UseDiscord20MbLimit)
+                    _settings.UseDiscord10MbFallback)
                 .FirstOrDefault(
                     candidate => candidate.Id.Equals(
                         _startup.PresetId,

@@ -1,22 +1,25 @@
 using Shrink2Post.Core;
 
 VideoPreset discord = GetPreset(VideoPreset.DiscordId, hasXPremium: false);
-VideoPreset discord20Mb = GetPreset(
+VideoPreset discord10Mb = GetPreset(
     VideoPreset.DiscordId,
     hasXPremium: false,
-    useDiscord20MbLimit: true);
+    useDiscord10MbFallback: true);
 VideoPreset x = GetPreset(VideoPreset.XId, hasXPremium: false);
 VideoPreset premiumX = GetPreset(VideoPreset.XId, hasXPremium: true);
 VideoPreset bluesky = GetPreset("bluesky-300mb", hasXPremium: false);
 VideoPreset shorts = GetPreset("vertical-blur", hasXPremium: false);
 
-Require(discord.TargetBytes == 10_000_000, "Discord limit must be 10 MB.");
+Require(discord.TargetBytes == 20_000_000, "Discord limit must be 20 MB.");
 Require(
-    discord20Mb.TargetBytes == 20_000_000,
-    "The optional Discord limit must be 20 MB.");
+    discord.Name == "Discord — under 20 MB",
+    "The default Discord preset name must show the 20 MB limit.");
 Require(
-    discord20Mb.Name == "Discord — under 20 MB",
-    "The Discord preset name must show the selected 20 MB limit.");
+    discord10Mb.TargetBytes == 10_000_000,
+    "The Discord fallback limit must be 10 MB.");
+Require(
+    discord10Mb.Name == "Discord — under 10 MB",
+    "The Discord preset name must show the selected 10 MB fallback.");
 Require(x.TargetBytes == 512_000_000, "X limit must be 512 MB.");
 Require(x.MaximumDurationSeconds == 140, "X duration must be 140 seconds.");
 Require(
@@ -35,12 +38,12 @@ Require(
 Require(
     VideoPreset.ExplorerPresets(
         hasXPremium: false,
-        useDiscord20MbLimit: false).Any(preset => preset.Id == VideoPreset.XId),
+        useDiscord10MbFallback: false).Any(preset => preset.Id == VideoPreset.XId),
     "X must appear for non-Premium users.");
 Require(
     VideoPreset.ExplorerPresets(
         hasXPremium: true,
-        useDiscord20MbLimit: false).Any(preset => preset.Id == VideoPreset.XId),
+        useDiscord10MbFallback: false).Any(preset => preset.Id == VideoPreset.XId),
     "X must remain available for Premium format conversion.");
 VideoProcessor.EnsureDurationIsAllowed(140, x);
 VideoProcessor.EnsureDurationIsAllowed(180, bluesky);
@@ -200,9 +203,9 @@ Console.WriteLine("Shrink2Post smoke tests passed.");
 static VideoPreset GetPreset(
     string id,
     bool hasXPremium,
-    bool useDiscord20MbLimit = false) =>
+    bool useDiscord10MbFallback = false) =>
     VideoPreset
-        .ForSettings(hasXPremium, useDiscord20MbLimit)
+        .ForSettings(hasXPremium, useDiscord10MbFallback)
         .Single(preset => preset.Id == id);
 
 static void Require(bool condition, string message)

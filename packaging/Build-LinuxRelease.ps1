@@ -1,5 +1,5 @@
 param(
-    [string]$Version = '0.2.2',
+    [string]$Version = '0.2.3',
     [ValidateSet('linux-x64', 'linux-arm64')]
     [string[]]$RuntimeIdentifiers = @('linux-x64', 'linux-arm64')
 )
