@@ -18,6 +18,10 @@ internal sealed class UnsupportedShellIntegration : IShellIntegration
     {
     }
 
+    public void PrepareForUninstall()
+    {
+    }
+
     public void RefreshCommands()
     {
     }

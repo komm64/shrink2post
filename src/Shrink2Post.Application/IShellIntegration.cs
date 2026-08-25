@@ -12,5 +12,7 @@ public interface IShellIntegration
 
     void RestoreAfterUpdate();
 
+    void PrepareForUninstall();
+
     void RefreshCommands();
 }

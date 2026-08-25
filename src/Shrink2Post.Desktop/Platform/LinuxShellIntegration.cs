@@ -147,6 +147,8 @@ internal sealed class LinuxShellIntegration : IShellIntegration
         }
     }
 
+    public void PrepareForUninstall() => Uninstall();
+
     public void RefreshCommands()
     {
         if (_settings.ShellIntegrationEnabled)

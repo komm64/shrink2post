@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Shrink2Post</AssemblyName>
     <RootNamespace>Shrink2Post.Desktop</RootNamespace>
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <Product>Shrink2Post</Product>
     <Company>komm64</Company>
     <Authors>komm64</Authors>

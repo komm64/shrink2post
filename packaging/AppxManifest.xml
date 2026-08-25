@@ -12,7 +12,7 @@
     Name="komm64.Shrink2Post"
     ProcessorArchitecture="x64"
     Publisher="CN=komm64"
-    Version="0.2.3.0" />
+    Version="0.2.4.0" />
   <Properties>
     <DisplayName>Shrink2Post</DisplayName>
     <PublisherDisplayName>komm64</PublisherDisplayName>
@@ -48,7 +48,37 @@
       <Extensions>
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
-            <desktop5:ItemType Type="*">
+            <desktop5:ItemType Type=".mp4">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".mov">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".mkv">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".webm">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".avi">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".m4v">
+              <desktop5:Verb
+                Id="Shrink2Post"
+                Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".wmv">
               <desktop5:Verb
                 Id="Shrink2Post"
                 Clsid="66D9879D-8547-4F26-9AE0-1464EBB3F73F" />

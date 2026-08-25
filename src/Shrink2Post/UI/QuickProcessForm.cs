@@ -28,7 +28,7 @@ internal sealed class QuickProcessForm : Form
         Text = "Shrink2Post";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        ClientSize = new Size(500, 130);
+        ClientSize = new Size(500, 150);
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = true;
@@ -78,6 +78,7 @@ internal sealed class QuickProcessForm : Form
 
         _status.Text = "Preparing…";
         _status.AutoSize = true;
+        _status.MaximumSize = new Size(464, 0);
         _status.Margin = new Padding(0, 0, 0, 10);
         root.Controls.Add(_status);
 

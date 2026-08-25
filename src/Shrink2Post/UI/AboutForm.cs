@@ -57,12 +57,36 @@ internal sealed class AboutForm : Form
     {
         AutoSize = true,
     };
+    private readonly TableLayoutPanel _contextMenuProgressPanel = new()
+    {
+        AutoSize = true,
+        ColumnCount = 1,
+        RowCount = 2,
+        Visible = false,
+        Margin = new Padding(0, 0, 0, 10),
+    };
+    private readonly ProgressBar _contextMenuProgress = new()
+    {
+        Style = ProgressBarStyle.Marquee,
+        MarqueeAnimationSpeed = 25,
+        Size = new Size(320, 8),
+        Margin = new Padding(0),
+    };
+    private readonly Label _contextMenuProgressStatus = new()
+    {
+        AutoSize = true,
+        MaximumSize = new Size(540, 0),
+        ForeColor = SystemColors.GrayText,
+        Margin = new Padding(0, 6, 0, 0),
+    };
     private readonly Label _cachePath = new()
     {
         AutoSize = true,
-        MaximumSize = new Size(560, 0),
+        MaximumSize = new Size(540, 0),
         ForeColor = SystemColors.GrayText,
     };
+    private bool _shellIntegrationBusy;
+    private bool _shellIntegrationInstalled;
 
     public AboutForm(
         AppServices services,
@@ -96,7 +120,16 @@ internal sealed class AboutForm : Form
         Font = new Font("Segoe UI", 10);
 
         BuildLayout();
-        FormClosing += (_, _) => _services.Updates.QueueUpdateForExit();
+        FormClosing += (_, eventArgs) =>
+        {
+            if (_shellIntegrationBusy)
+            {
+                eventArgs.Cancel = true;
+                return;
+            }
+
+            _services.Updates.QueueUpdateForExit();
+        };
     }
 
     private void BuildLayout()
@@ -145,15 +178,13 @@ internal sealed class AboutForm : Form
             Dock = DockStyle.Fill,
             AutoScroll = true,
             ColumnCount = 1,
-            RowCount = 20,
+            RowCount = 19,
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (int row = 0; row < 19; row++)
         {
             content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
-
-        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         content.Controls.Add(new Label
         {
@@ -171,7 +202,7 @@ internal sealed class AboutForm : Form
                 + "fallback when an upload is rejected and the destination is "
                 + "still limited to 10 MB.",
             AutoSize = true,
-            MaximumSize = new Size(560, 0),
+            MaximumSize = new Size(516, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(24, 0, 0, 14),
         });
@@ -183,7 +214,7 @@ internal sealed class AboutForm : Form
             Text = "Uses X Premium's upload limits. The X command stays available "
                 + "to convert unsupported files such as WebM into a post-ready MP4.",
             AutoSize = true,
-            MaximumSize = new Size(560, 0),
+            MaximumSize = new Size(516, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(24, 0, 0, 0),
         });
@@ -203,13 +234,19 @@ internal sealed class AboutForm : Form
             Margin = new Padding(0, 0, 0, 14),
         });
         _contextMenuButton.Margin = new Padding(0, 0, 0, 8);
-        _contextMenuButton.Click += (_, _) => ToggleContextMenu();
+        _contextMenuButton.Click += async (_, _) =>
+            await ToggleContextMenuAsync();
         content.Controls.Add(_contextMenuButton);
+
+        _contextMenuProgressPanel.Controls.Add(_contextMenuProgress);
+        _contextMenuProgressPanel.Controls.Add(_contextMenuProgressStatus);
+        content.Controls.Add(_contextMenuProgressPanel);
+
         content.Controls.Add(new Label
         {
             Text = "Adds Shrink2Post targets to the right-click menu for videos.",
             AutoSize = true,
-            MaximumSize = new Size(560, 0),
+            MaximumSize = new Size(540, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(0, 0, 0, 0),
         });
@@ -236,7 +273,7 @@ internal sealed class AboutForm : Form
             Text = "Checks at most once a day, only after you start a post action. "
                 + "Shrink2Post never runs in the background while idle.",
             AutoSize = true,
-            MaximumSize = new Size(560, 0),
+            MaximumSize = new Size(516, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(24, 0, 0, 0),
         });
@@ -289,11 +326,10 @@ internal sealed class AboutForm : Form
             Text = "Converted videos stay here so clipboard paste keeps working. "
                 + "Clear them manually when they are no longer needed.",
             AutoSize = true,
-            MaximumSize = new Size(560, 0),
+            MaximumSize = new Size(540, 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(0, 0, 0, 0),
         });
-        content.Controls.Add(new Panel { Dock = DockStyle.Fill });
 
         page.Controls.Add(content);
         return page;
@@ -495,23 +531,43 @@ internal sealed class AboutForm : Form
         }
     }
 
-    private void ToggleContextMenu()
+    private async Task ToggleContextMenuAsync()
     {
+        string previousButtonText = _contextMenuButton.Text;
+        bool removing = _shellIntegrationInstalled;
+        _shellIntegrationBusy = true;
+        _contextMenuButton.Enabled = false;
+        _contextMenuButton.Text = removing
+            ? "Removing Explorer menu…"
+            : "Adding Explorer menu…";
+        _saveButton.Enabled = false;
+        _closeButton.Enabled = false;
+        StartContextMenuProgress();
+
         try
         {
-            if (_services.ShellIntegration.IsInstalled())
+            bool isInstalled = await Task.Run(() =>
             {
-                _services.ShellIntegration.Uninstall();
-            }
-            else
-            {
-                _services.ShellIntegration.Install();
-            }
+                if (removing)
+                {
+                    _services.ShellIntegration.Uninstall();
+                }
+                else
+                {
+                    _services.ShellIntegration.Install();
+                }
 
-            RefreshContextMenuButton();
+                return _services.ShellIntegration.IsInstalled();
+            });
+
+            _shellIntegrationInstalled = isInstalled;
+            _contextMenuButton.Text = isInstalled
+                ? "Remove Explorer menu"
+                : "Add Explorer menu";
         }
         catch (Exception exception)
         {
+            _contextMenuButton.Text = previousButtonText;
             MessageBox.Show(
                 this,
                 exception.Message,
@@ -519,13 +575,35 @@ internal sealed class AboutForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
+        finally
+        {
+            StopContextMenuProgress();
+            _shellIntegrationBusy = false;
+            _contextMenuButton.Enabled = true;
+            _saveButton.Enabled = true;
+            _closeButton.Enabled = true;
+        }
     }
 
     private void RefreshContextMenuButton()
     {
-        _contextMenuButton.Text = _services.ShellIntegration.IsInstalled()
+        _shellIntegrationInstalled = _services.ShellIntegration.IsInstalled();
+        _contextMenuButton.Text = _shellIntegrationInstalled
             ? "Remove Explorer menu"
             : "Add Explorer menu";
+    }
+
+    private void StartContextMenuProgress()
+    {
+        _contextMenuProgressStatus.Text =
+            "Waiting for Windows to update the Explorer extension. "
+            + "This can take up to two minutes.";
+        _contextMenuProgressPanel.Visible = true;
+    }
+
+    private void StopContextMenuProgress()
+    {
+        _contextMenuProgressPanel.Visible = false;
     }
 
     private async Task CheckForUpdatesAsync()

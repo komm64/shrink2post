@@ -1,6 +1,5 @@
 #include <windows.h>
 #include <initguid.h>
-#include <shellapi.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 
@@ -207,22 +206,32 @@ HRESULT LaunchApplication(
         return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
     }
 
-    const std::wstring parameters(arguments);
-    SHELLEXECUTEINFOW info{
-        .cbSize = sizeof(SHELLEXECUTEINFOW),
-        .fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
-        .hwnd = nullptr,
-        .lpVerb = L"open",
-        .lpFile = executable.c_str(),
-        .lpParameters = parameters.c_str(),
-        .lpDirectory = nullptr,
-        .nShow = SW_SHOWNORMAL,
-    };
+    std::wstring commandLine = L"\"";
+    commandLine += executable;
+    commandLine += L"\" ";
+    commandLine += arguments;
 
-    if (!ShellExecuteExW(&info))
+    STARTUPINFOW startupInfo{
+        .cb = sizeof(STARTUPINFOW),
+    };
+    PROCESS_INFORMATION processInfo{};
+    if (!CreateProcessW(
+            executable.c_str(),
+            commandLine.data(),
+            nullptr,
+            nullptr,
+            FALSE,
+            0,
+            nullptr,
+            ModuleDirectory().c_str(),
+            &startupInfo,
+            &processInfo))
     {
         return HRESULT_FROM_WIN32(GetLastError());
     }
+
+    CloseHandle(processInfo.hThread);
+    CloseHandle(processInfo.hProcess);
 
     return S_OK;
 }
@@ -389,9 +398,10 @@ public:
             return S_OK;
         }
 
-        std::wstring selectedPath;
-        *state = SUCCEEDED(GetSingleSelectedPath(items, selectedPath))
-                && IsSupportedVideoPath(selectedPath)
+        DWORD count = 0;
+        *state = items != nullptr
+                && SUCCEEDED(items->GetCount(&count))
+                && count == 1
             ? ECS_ENABLED
             : ECS_HIDDEN;
         return S_OK;

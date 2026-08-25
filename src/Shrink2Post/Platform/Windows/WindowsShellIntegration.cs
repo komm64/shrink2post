@@ -16,7 +16,9 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private const string ModernPackageDirectoryName = "package";
     private const string ModernManifestFileName = "AppxManifest.xml";
     private const string ModernShellFileName = "Shrink2PostShell.dll";
-    private static readonly TimeSpan PowerShellTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan PackageQueryTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan PackageDeploymentTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan VelopackHookTimeout = TimeSpan.FromSeconds(10);
     private const string SharedMenuKey =
         @"Software\Classes\" + SharedMenuName;
     private static readonly string[] Associations =
@@ -28,6 +30,7 @@ internal sealed class WindowsShellIntegration : IShellIntegration
         ".webm",
         ".avi",
         ".m4v",
+        ".wmv",
     ];
     private readonly IAppSettings _settings;
     private readonly string _executablePath;
@@ -51,13 +54,13 @@ internal sealed class WindowsShellIntegration : IShellIntegration
 
     public void Install()
     {
-        InstallCore();
+        InstallCore(PackageDeploymentTimeout);
         _settings.ShellIntegrationEnabled = true;
     }
 
     public void Uninstall()
     {
-        UninstallCore();
+        UninstallCore(PackageDeploymentTimeout);
         _settings.ShellIntegrationEnabled = false;
     }
 
@@ -65,7 +68,7 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     {
         if (_settings.ShellIntegrationEnabled && SupportsModernContextMenu())
         {
-            RemoveModernPackage();
+            RemoveModernPackage(VelopackHookTimeout);
         }
     }
 
@@ -73,26 +76,39 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     {
         if (_settings.ShellIntegrationEnabled)
         {
-            InstallCore();
+            InstallCore(VelopackHookTimeout);
         }
     }
 
-    private void InstallCore()
+    public void PrepareForUninstall()
     {
-        if (SupportsModernContextMenu())
-        {
-            InstallModernPackage(_executablePath);
-        }
+        UninstallCore(VelopackHookTimeout);
+        _settings.ShellIntegrationEnabled = false;
+    }
 
+    private void InstallCore(TimeSpan packageTimeout)
+    {
         InstallClassicMenu();
-        NotifyShell();
+        try
+        {
+            if (SupportsModernContextMenu())
+            {
+                InstallModernPackage(_executablePath, packageTimeout);
+            }
+        }
+        finally
+        {
+            // Keep the classic fallback usable even if Windows package
+            // deployment is delayed or fails.
+            NotifyShell();
+        }
     }
 
-    private static void UninstallCore()
+    private static void UninstallCore(TimeSpan packageTimeout)
     {
         if (SupportsModernContextMenu())
         {
-            RemoveModernPackage();
+            RemoveModernPackage(packageTimeout);
         }
 
         foreach (string association in Associations)
@@ -201,11 +217,14 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private static bool IsModernPackageInstalled()
     {
         PowerShellResult result = RunPowerShell(
-            $"if (Get-AppxPackage -Name '{ModernPackageName}') {{ exit 0 }} else {{ exit 1 }}");
+            $"if (Get-AppxPackage -Name '{ModernPackageName}') {{ exit 0 }} else {{ exit 1 }}",
+            PackageQueryTimeout);
         return result.ExitCode == 0;
     }
 
-    private static void InstallModernPackage(string executablePath)
+    private static void InstallModernPackage(
+        string executablePath,
+        TimeSpan packageTimeout)
     {
         string directory = Path.GetDirectoryName(executablePath)
             ?? throw new InvalidOperationException(
@@ -227,18 +246,20 @@ internal sealed class WindowsShellIntegration : IShellIntegration
         PowerShellResult result = RunPowerShell(
             "$ErrorActionPreference = 'Stop'; "
             + $"Add-AppxPackage -Register '{escapedManifest}' "
-            + $"-ExternalLocation '{escapedDirectory}'");
+            + $"-ExternalLocation '{escapedDirectory}'",
+            packageTimeout);
         EnsurePowerShellSucceeded(
             result,
             "Windows could not register the Shrink2Post Explorer extension.");
     }
 
-    private static void RemoveModernPackage()
+    private static void RemoveModernPackage(TimeSpan packageTimeout)
     {
         PowerShellResult result = RunPowerShell(
             "$ErrorActionPreference = 'Stop'; "
             + $"Get-AppxPackage -Name '{ModernPackageName}' "
-            + "| Remove-AppxPackage");
+            + "| Remove-AppxPackage",
+            packageTimeout);
         EnsurePowerShellSucceeded(
             result,
             "Windows could not remove the Shrink2Post Explorer extension.");
@@ -247,7 +268,9 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private static string EscapePowerShellLiteral(string value) =>
         value.Replace("'", "''", StringComparison.Ordinal);
 
-    private static PowerShellResult RunPowerShell(string command)
+    private static PowerShellResult RunPowerShell(
+        string command,
+        TimeSpan timeout)
     {
         using Process process = new()
         {
@@ -271,7 +294,7 @@ internal sealed class WindowsShellIntegration : IShellIntegration
         process.Start();
         Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
         Task<string> standardError = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(PowerShellTimeout))
+        if (!process.WaitForExit(timeout))
         {
             process.Kill(entireProcessTree: true);
             process.WaitForExit();

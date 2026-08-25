@@ -26,7 +26,8 @@ internal static class Program
                     services.ShellIntegration.RestoreAfterUpdate))
             .OnBeforeUninstallFastCallback(_ =>
             {
-                TryRunVelopackHook(services.ShellIntegration.Uninstall);
+                TryRunVelopackHook(
+                    services.ShellIntegration.PrepareForUninstall);
                 TryRunVelopackHook(services.Settings.RemoveAll);
             })
             .Run();

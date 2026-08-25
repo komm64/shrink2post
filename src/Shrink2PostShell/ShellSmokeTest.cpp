@@ -10,6 +10,7 @@ using DllGetClassObjectFunction = HRESULT(__stdcall*)(
     REFCLSID,
     REFIID,
     void**);
+using DllCanUnloadNowFunction = HRESULT(__stdcall*)();
 
 constexpr CLSID CommandClsid = {
     0x66d9879d,
@@ -43,7 +44,11 @@ int wmain(int argumentCount, wchar_t** arguments)
 
     const auto getClassObject = reinterpret_cast<DllGetClassObjectFunction>(
         GetProcAddress(module, "DllGetClassObject"));
-    if (!Check(getClassObject != nullptr, L"DllGetClassObject is missing."))
+    const auto canUnloadNow = reinterpret_cast<DllCanUnloadNowFunction>(
+        GetProcAddress(module, "DllCanUnloadNow"));
+    if (!Check(
+            getClassObject != nullptr && canUnloadNow != nullptr,
+            L"Required COM exports are missing."))
     {
         FreeLibrary(module);
         return 1;
@@ -116,10 +121,14 @@ int wmain(int argumentCount, wchar_t** arguments)
         command->Release();
     }
     enumerator->Release();
+
+    const bool unloadOk = Check(
+        canUnloadNow() == S_OK,
+        L"The shell DLL retained a COM object after all releases.");
     FreeLibrary(module);
 
     const bool countOk = Check(
         commandCount == 7,
         L"Unexpected subcommand count.");
-    return titleOk && flagsOk && countOk ? 0 : 1;
+    return titleOk && flagsOk && countOk && unloadOk ? 0 : 1;
 }

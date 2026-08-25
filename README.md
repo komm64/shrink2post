@@ -35,9 +35,9 @@ clipboard. Nothing is uploaded.
 
 ## Install
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.3/Shrink2Post-win-Setup.exe)
-[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.3/Shrink2Post-0.2.3-linux-x64.tar.gz)
-[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.3/Shrink2Post-0.2.3-linux-arm64.tar.gz)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-win-Setup.exe)
+[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-0.2.4-linux-x64.tar.gz)
+[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-0.2.4-linux-arm64.tar.gz)
 
 ### Windows
 
@@ -56,7 +56,7 @@ Extract the archive, then install Shrink2Post and its per-user file-manager
 integration:
 
 ```sh
-tar -xzf Shrink2Post-0.2.3-linux-*.tar.gz
+tar -xzf Shrink2Post-0.2.4-linux-*.tar.gz
 cd Shrink2Post
 ./install-local.sh
 ```
@@ -87,7 +87,7 @@ Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
 and ARM64 archives with:
 
 ```powershell
-.\packaging\Build-LinuxRelease.ps1 -Version 0.2.3
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.4
 ```
 
 Artifacts are written below `artifacts/linux-<version>`. The archive's
