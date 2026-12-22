@@ -9,10 +9,11 @@ public static class VideoCompatibility
     // Bluesky publishes size, duration, and MIME limits but no frame-rate limit.
     // 30 fps is the conservative ceiling verified in normal bsky.app posting.
     internal const int BlueskyMaximumFramesPerSecond = 30;
-    // X's help page lists 1920 × 1200 (landscape) and 1200 × 1900 (portrait).
-    // The current API best-practices page gives no larger portrait ceiling, so
-    // portrait output stays within 1900 px until a primary source says more.
-    internal const int XMaximumPortraitHeight = 1900;
+    // X documents no current portrait maximum (the old 1200 × 1900 help-page
+    // figure is gone; Premium is documented as 1080p). 1080 × 1920 portrait
+    // uploads are accepted in practice, and X downsizes non-Premium playback
+    // to 720p itself, so portrait video may be up to 1200 × 1920.
+    internal const int XMaximumPortraitHeight = 1920;
     private const long XMaximumBitRate = 25_000_000;
     private const double XMaximumAspectRatio = 2.39;
 

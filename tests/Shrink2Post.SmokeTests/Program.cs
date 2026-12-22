@@ -210,8 +210,8 @@ Require(
         "zscale"),
     "A build without zscale must fall back.");
 
-// #6: portrait video keeps the landscape pixel budget, and X stays within
-// its documented 1200 x 1900 portrait ceiling.
+// #6: portrait video keeps the landscape pixel budget, and X accepts
+// standard 1080 x 1920 portrait MP4s.
 string discordScale = VideoProcessor.OriginalCanvasScaleFilter(
     CompatibilityProfile.PostSafeMp4,
     null);
@@ -222,20 +222,20 @@ Require(
 Require(
     VideoProcessor.OriginalCanvasScaleFilter(
         CompatibilityProfile.X,
-        (1920, 1080)).Contains("min(ih,1900))", StringComparison.Ordinal),
-    "X portrait output must stay within 1900 px.");
-Require(
-    !VideoCompatibility.IsCompatible(
-        "video.mp4",
-        compatibleMp4 with { Width = 1080, Height = 1920 },
-        CompatibilityProfile.X),
-    "X keeps its documented 1900 px portrait ceiling.");
+        (1920, 1080)).Contains("min(ih,1920))", StringComparison.Ordinal),
+    "X portrait output must keep 1080 x 1920 at the top bitrate tier.");
 Require(
     VideoCompatibility.IsCompatible(
         "video.mp4",
-        compatibleMp4 with { Width = 1068, Height = 1900 },
+        compatibleMp4 with { Width = 1080, Height = 1920 },
         CompatibilityProfile.X),
-    "The X portrait output size must pass X checks.");
+    "A standard 1080 x 1920 portrait MP4 must meet X limits.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { Width = 1080, Height = 2160 },
+        CompatibilityProfile.X),
+    "X must still convert portrait video taller than 1920 px.");
 Require(
     MediaProbe.IsQuarterTurn(90)
     && MediaProbe.IsQuarterTurn(-90)
