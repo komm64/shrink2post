@@ -48,8 +48,10 @@ trap cleanup_held_process EXIT HUP INT TERM
 
 # Reinstalling must atomically replace an executable that is still mapped by a
 # completed quick action retaining the X11 clipboard.
-cp /bin/sleep "$installed_app"
-"$installed_app" 30 &
+# Use a standalone interpreter binary: on Ubuntu 26.04 /bin/sleep is a
+# multicall coreutils binary that refuses to run under another file name.
+cp "$(command -v perl)" "$installed_app"
+"$installed_app" -e 'sleep 30' &
 held_pid=$!
 sh "$published_root/install-local.sh"
 kill "$held_pid"
