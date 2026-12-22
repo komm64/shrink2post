@@ -13,6 +13,7 @@ public sealed class VideoProcessor
     private readonly IFfmpegLocator _ffmpegLocator;
     private readonly OutputCache _outputCache;
     private VideoEncoderPlan? _encoder;
+    private bool? _canToneMap;
 
     public VideoProcessor(
         IFfmpegLocator ffmpegLocator,
@@ -63,6 +64,27 @@ public sealed class VideoProcessor
             return new VideoProcessResult(inputPath);
         }
 
+        string? toneMapFilter = null;
+        bool tagAsBt709 = false;
+        if (VideoCompatibility.RequiresHdrToSdr(media))
+        {
+            tagAsBt709 = true;
+            _canToneMap ??= await FfmpegFilters.HasZscaleAsync(
+                tools.FfmpegPath,
+                cancellationToken);
+            if (_canToneMap == true)
+            {
+                toneMapFilter = HdrToSdrFilter(media);
+            }
+            else
+            {
+                StatusChanged?.Invoke(
+                    "This FFmpeg build cannot convert HDR (zscale is missing); "
+                    + "colors may look faded…");
+            }
+        }
+
+        var colorPlan = new ColorPlan(toneMapFilter, tagAsBt709);
         StatusChanged?.Invoke("Choosing the fastest available encoder…");
         VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
                 tools.FfmpegPath,
@@ -90,6 +112,7 @@ public sealed class VideoProcessor
                     encodingTargetBytes,
                     media.DurationSeconds,
                     encoder,
+                    colorPlan,
                     alreadyWithinSizeLimit
                         ? "Converting to a post-ready MP4…"
                         : "Compressing to the selected size…",
@@ -104,6 +127,7 @@ public sealed class VideoProcessor
                     outputPath,
                     preset,
                     encoder,
+                    colorPlan,
                     cancellationToken);
             }
 
@@ -144,6 +168,7 @@ public sealed class VideoProcessor
         long targetBytes,
         double durationSeconds,
         VideoEncoderPlan encoder,
+        ColorPlan colorPlan,
         string status,
         CancellationToken cancellationToken)
     {
@@ -162,6 +187,7 @@ public sealed class VideoProcessor
             videoBitrateKbps,
             audioBitrateKbps,
             encoder,
+            colorPlan,
             cancellationToken);
 
         long resultBytes = new FileInfo(outputPath).Length;
@@ -191,6 +217,7 @@ public sealed class VideoProcessor
             retryBitrate,
             audioBitrateKbps,
             encoder,
+            colorPlan,
             cancellationToken);
 
         if (new FileInfo(outputPath).Length > targetBytes)
@@ -276,15 +303,18 @@ public sealed class VideoProcessor
         int videoBitrateKbps,
         int audioBitrateKbps,
         VideoEncoderPlan encoder,
+        ColorPlan colorPlan,
         CancellationToken cancellationToken)
     {
         var arguments = CommonInputArguments(inputPath);
         AddVideoMappingAndFilter(
             arguments,
             preset,
-            TargetDimensions(videoBitrateKbps));
+            TargetDimensions(videoBitrateKbps),
+            colorPlan.ToneMapFilter);
         arguments.AddRange(["-map", "0:a:0?"]);
         AddCompatibilityArguments(arguments, preset);
+        AddColorTagArguments(arguments, colorPlan);
         encoder.AddBitrateArguments(arguments, videoBitrateKbps);
         arguments.AddRange(
         [
@@ -306,12 +336,18 @@ public sealed class VideoProcessor
         string outputPath,
         VideoPreset preset,
         VideoEncoderPlan encoder,
+        ColorPlan colorPlan,
         CancellationToken cancellationToken)
     {
         var arguments = CommonInputArguments(inputPath);
-        AddVideoMappingAndFilter(arguments, preset, null);
+        AddVideoMappingAndFilter(
+            arguments,
+            preset,
+            null,
+            colorPlan.ToneMapFilter);
         arguments.AddRange(["-map", "0:a:0?"]);
         AddCompatibilityArguments(arguments, preset);
+        AddColorTagArguments(arguments, colorPlan);
         encoder.AddQualityArguments(arguments);
         arguments.AddRange(
         [
@@ -340,7 +376,9 @@ public sealed class VideoProcessor
         "-i", inputPath,
     ];
 
-    private static (int Width, int Height)? TargetDimensions(int videoBitrateKbps) =>
+    // Bounds are (long side, short side) so portrait video gets the same
+    // pixel budget as landscape video at the same bitrate.
+    private static (int LongSide, int ShortSide)? TargetDimensions(int videoBitrateKbps) =>
         videoBitrateKbps switch
         {
             < 350 => (640, 360),
@@ -349,14 +387,58 @@ public sealed class VideoProcessor
             _ => (1920, 1080),
         };
 
+    internal static string OriginalCanvasScaleFilter(
+        CompatibilityProfile compatibility,
+        (int LongSide, int ShortSide)? targetDimensions)
+    {
+        (int longSide, int shortSide) = targetDimensions ?? (1920, 1080);
+        int portraitLongSide = compatibility is CompatibilityProfile.X
+            ? Math.Min(longSide, VideoCompatibility.XMaximumPortraitHeight)
+            : longSide;
+
+        // iw/ih are already display-oriented here because FFmpeg applies
+        // rotation metadata before the filter graph.
+        return
+            $"scale=w='if(gte(iw,ih),min(iw,{longSide}),min(iw,{shortSide}))':"
+            + $"h='if(gte(iw,ih),min(ih,{shortSide}),min(ih,{portraitLongSide}))':"
+            + "force_original_aspect_ratio=decrease:force_divisible_by=2";
+    }
+
+    internal static string HdrToSdrFilter(MediaInfo media)
+    {
+        string inputPrimaries = string.IsNullOrEmpty(media.ColorPrimaries)
+            || media.ColorPrimaries.Equals("unknown", StringComparison.OrdinalIgnoreCase)
+                ? ":pin=bt2020"
+                : string.Empty;
+        string inputMatrix = string.IsNullOrEmpty(media.ColorSpace)
+            || media.ColorSpace.Equals("unknown", StringComparison.OrdinalIgnoreCase)
+                ? ":min=bt2020nc"
+                : string.Empty;
+
+        // Linearize with 100-nit SDR white (output primaries are set
+        // explicitly because zscale cannot convert from untagged ones),
+        // convert BT.2020 to BT.709 in float, compress highlights with Möbius (keeps mid-tones and
+        // saturation closer to SDR than Hable), then encode as BT.709 SDR.
+        return
+            $"zscale=tin={media.ColorTransfer.ToLowerInvariant()}"
+            + inputPrimaries
+            + inputMatrix
+            + ":t=linear:npl=100:p=bt2020,"
+            + "format=gbrpf32le,"
+            + "zscale=p=bt709,"
+            + "tonemap=tonemap=mobius:desat=0,"
+            + "zscale=t=bt709:m=bt709:r=tv,"
+            + "format=yuv420p";
+    }
+
     private static void AddVideoMappingAndFilter(
         List<string> arguments,
         VideoPreset preset,
-        (int Width, int Height)? targetDimensions)
+        (int LongSide, int ShortSide)? targetDimensions,
+        string? toneMapFilter)
     {
         if (preset.Canvas is CanvasMode.Original)
         {
-            (int maxWidth, int maxHeight) = targetDimensions ?? (1920, 1080);
             arguments.AddRange(
             [
                 "-map", "0:v:0",
@@ -364,8 +446,11 @@ public sealed class VideoProcessor
                 (preset.Compatibility is CompatibilityProfile.X
                     ? "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
                     : string.Empty)
-                + $"scale=w='min(iw,{maxWidth})':h='min(ih,{maxHeight})':" +
-                "force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                + OriginalCanvasScaleFilter(
+                    preset.Compatibility,
+                    targetDimensions)
+                + ","
+                + (toneMapFilter is null ? string.Empty : toneMapFilter + ",")
                 + "setsar=1"
                 + (preset.Compatibility is CompatibilityProfile.X
                     ? ",pad=w='max(iw,ceil(ih/2.39/2)*2)':"
@@ -382,7 +467,9 @@ public sealed class VideoProcessor
                 : (1080, 1920, 270, 480);
 
         string filter =
-            $"[0:v]split=2[bg][fg];" +
+            "[0:v]"
+            + (toneMapFilter is null ? string.Empty : toneMapFilter + ",")
+            + "split=2[bg][fg];" +
             $"[bg]scale={backgroundWidth}:{backgroundHeight}:" +
             "force_original_aspect_ratio=increase," +
             $"crop={backgroundWidth}:{backgroundHeight}," +
@@ -394,6 +481,21 @@ public sealed class VideoProcessor
             "[blur][front]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]";
 
         arguments.AddRange(["-filter_complex", filter, "-map", "[v]"]);
+    }
+
+    private static void AddColorTagArguments(
+        List<string> arguments,
+        ColorPlan colorPlan)
+    {
+        if (colorPlan.TagAsBt709)
+        {
+            arguments.AddRange(
+            [
+                "-color_primaries", "bt709",
+                "-color_trc", "bt709",
+                "-colorspace", "bt709",
+            ]);
+        }
     }
 
     private static void AddCompatibilityArguments(
@@ -411,4 +513,5 @@ public sealed class VideoProcessor
         }
     }
 
+    private sealed record ColorPlan(string? ToneMapFilter, bool TagAsBt709);
 }

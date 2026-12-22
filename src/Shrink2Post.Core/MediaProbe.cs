@@ -20,7 +20,11 @@ public sealed record MediaInfo(
     int Height,
     double FramesPerSecond,
     long? BitRate,
-    IReadOnlyList<AudioStreamInfo> AudioStreams);
+    IReadOnlyList<AudioStreamInfo> AudioStreams,
+    double PeakFramesPerSecond = 0,
+    string ColorTransfer = "",
+    string ColorPrimaries = "",
+    string ColorSpace = "");
 
 internal static class MediaProbe
 {
@@ -36,7 +40,10 @@ internal static class MediaProbe
                 "-show_entries",
                 "format=duration,format_name,bit_rate:"
                     + "stream=codec_type,codec_name,profile,pix_fmt,field_order,"
-                    + "width,height,avg_frame_rate,r_frame_rate,bit_rate,channels",
+                    + "width,height,avg_frame_rate,r_frame_rate,bit_rate,channels,"
+                    + "color_transfer,color_primaries,color_space:"
+                    + "stream_side_data=rotation:"
+                    + "stream_tags=rotate",
                 "-of", "json",
                 inputPath,
             ],
@@ -81,10 +88,26 @@ internal static class MediaProbe
             throw new InvalidOperationException("The selected file has no video stream.");
         }
 
-        double framesPerSecond = ReadFrameRate(video, "avg_frame_rate");
-        if (framesPerSecond <= 0)
+        double averageFramesPerSecond = ReadFrameRate(video, "avg_frame_rate");
+        double realFramesPerSecond = ReadFrameRate(video, "r_frame_rate");
+        double framesPerSecond = averageFramesPerSecond > 0
+            ? averageFramesPerSecond
+            : realFramesPerSecond;
+
+        // Variable-frame-rate phone and screen recordings can average well
+        // below a service's cap while peaking far above it. r_frame_rate
+        // reflects the shortest frame interval, so treat it as the peak.
+        double peakFramesPerSecond = Math.Max(
+            averageFramesPerSecond,
+            realFramesPerSecond);
+
+        int width = ReadInt(video, "width");
+        int height = ReadInt(video, "height");
+        if (IsQuarterTurn(ReadRotationDegrees(video)))
         {
-            framesPerSecond = ReadFrameRate(video, "r_frame_rate");
+            // FFmpeg auto-rotates while decoding, so the display orientation,
+            // not the coded one, is what reaches filters and viewers.
+            (width, height) = (height, width);
         }
 
         long? bitRate = ReadNullableLong(video, "bit_rate")
@@ -98,11 +121,40 @@ internal static class MediaProbe
             ReadString(video, "profile"),
             ReadString(video, "pix_fmt"),
             ReadString(video, "field_order"),
-            ReadInt(video, "width"),
-            ReadInt(video, "height"),
+            width,
+            height,
             framesPerSecond,
             bitRate,
-            audioStreams);
+            audioStreams,
+            peakFramesPerSecond,
+            ReadString(video, "color_transfer"),
+            ReadString(video, "color_primaries"),
+            ReadString(video, "color_space"));
+    }
+
+    internal static bool IsQuarterTurn(double rotationDegrees)
+    {
+        double normalized = Math.Abs(Math.Round(rotationDegrees)) % 180;
+        return normalized == 90;
+    }
+
+    private static double ReadRotationDegrees(JsonElement video)
+    {
+        if (video.TryGetProperty("side_data_list", out JsonElement sideDataList)
+            && sideDataList.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement sideData in sideDataList.EnumerateArray())
+            {
+                if (sideData.TryGetProperty("rotation", out _))
+                {
+                    return ReadDouble(sideData, "rotation");
+                }
+            }
+        }
+
+        return video.TryGetProperty("tags", out JsonElement tags)
+            ? ReadDouble(tags, "rotate")
+            : 0;
     }
 
     private static string ReadString(JsonElement element, string propertyName) =>

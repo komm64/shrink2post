@@ -96,21 +96,27 @@ internal sealed class QuickProcessForm : Form
 
         try
         {
-            using VideoProcessResult result = await _processor.ProcessAsync(
-                _inputPath,
-                _preset,
-                _cancellation.Token);
-            string outputPath = result.Path;
-            await _services.FileClipboard.CopyFileAsync(
-                outputPath,
-                _cancellation.Token);
+            double sizeMb;
+            // Release the output-cache lease as soon as the file is on the
+            // clipboard, so a slow background update download cannot block
+            // Options -> Clear cache.
+            using (VideoProcessResult result = await _processor.ProcessAsync(
+                       _inputPath,
+                       _preset,
+                       _cancellation.Token))
+            {
+                string outputPath = result.Path;
+                await _services.FileClipboard.CopyFileAsync(
+                    outputPath,
+                    _cancellation.Token);
+                sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
+            }
 
-            double sizeMb = new FileInfo(outputPath).Length / 1_000_000d;
             _progress.Style = ProgressBarStyle.Continuous;
             _progress.Value = 100;
             _status.Text = $"Copied to clipboard ({sizeMb:0.0} MB)";
 
-            await Task.Delay(1_200);
+            await Task.Delay(1_200, _cancellation.Token);
             _completed = true;
 
             if (!updateTask.IsCompleted)

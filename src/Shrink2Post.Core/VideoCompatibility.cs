@@ -9,6 +9,10 @@ public static class VideoCompatibility
     // Bluesky publishes size, duration, and MIME limits but no frame-rate limit.
     // 30 fps is the conservative ceiling verified in normal bsky.app posting.
     internal const int BlueskyMaximumFramesPerSecond = 30;
+    // X's help page lists 1920 × 1200 (landscape) and 1200 × 1900 (portrait).
+    // The current API best-practices page gives no larger portrait ceiling, so
+    // portrait output stays within 1900 px until a primary source says more.
+    internal const int XMaximumPortraitHeight = 1900;
     private const long XMaximumBitRate = 25_000_000;
     private const double XMaximumAspectRatio = 2.39;
 
@@ -54,15 +58,22 @@ public static class VideoCompatibility
             && media.PixelFormat.Equals("yuv420p", StringComparison.OrdinalIgnoreCase)
             && media.Width > 0
             && media.Height > 0
+            && !RequiresHdrToSdr(media)
             && hasCompatibleAudio;
     }
+
+    // PQ (HDR10/Dolby Vision base layer) and HLG must be tone-mapped; posting
+    // them as plain yuv420p makes every SDR player show washed-out colors.
+    internal static bool RequiresHdrToSdr(MediaInfo media) =>
+        media.ColorTransfer.Equals("smpte2084", StringComparison.OrdinalIgnoreCase)
+        || media.ColorTransfer.Equals("arib-std-b67", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsWithinXLimits(MediaInfo media)
     {
         double aspectRatio = (double)media.Width / media.Height;
         bool dimensionsAllowed = media.Width >= media.Height
             ? media.Width <= 1920 && media.Height <= 1200
-            : media.Width <= 1200 && media.Height <= 1900;
+            : media.Width <= 1200 && media.Height <= XMaximumPortraitHeight;
 
         return dimensionsAllowed
             && media.VideoProfile.Equals("High", StringComparison.OrdinalIgnoreCase)
@@ -77,5 +88,5 @@ public static class VideoCompatibility
 
     private static bool IsWithinFrameRate(MediaInfo media, int maximum) =>
         media.FramesPerSecond > 0
-        && media.FramesPerSecond <= maximum;
+        && Math.Max(media.FramesPerSecond, media.PeakFramesPerSecond) <= maximum;
 }

@@ -152,6 +152,98 @@ Require(
         CompatibilityProfile.PostSafeMp4),
     "HE-AAC audio must be converted to AAC-LC.");
 
+// #9: variable-frame-rate peaks must not bypass frame-rate caps.
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 24.6, PeakFramesPerSecond = 120 },
+        CompatibilityProfile.Bluesky),
+    "Bluesky must convert VFR video that peaks above 30 fps.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 40, PeakFramesPerSecond = 120 },
+        CompatibilityProfile.X),
+    "X must convert VFR video that peaks above 60 fps.");
+Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { FramesPerSecond = 30, PeakFramesPerSecond = 30 },
+        CompatibilityProfile.Bluesky),
+    "Constant 30 fps video must still be reused for Bluesky.");
+
+// #9: HDR transfer functions must be tone-mapped, not reused or truncated.
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { ColorTransfer = "smpte2084", ColorPrimaries = "bt2020" },
+        CompatibilityProfile.PostSafeMp4),
+    "PQ HDR video must be converted.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { ColorTransfer = "arib-std-b67" },
+        CompatibilityProfile.PostSafeMp4),
+    "HLG HDR video must be converted.");
+Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { ColorTransfer = "bt709", ColorPrimaries = "bt709" },
+        CompatibilityProfile.PostSafeMp4),
+    "Tagged BT.709 SDR video must still be reused.");
+string hdrFilter = VideoProcessor.HdrToSdrFilter(
+    compatibleMp4 with { ColorTransfer = "smpte2084" });
+Require(
+    hdrFilter.StartsWith("zscale=tin=smpte2084:pin=bt2020:min=bt2020nc:t=linear", StringComparison.Ordinal)
+    && hdrFilter.Contains("tonemap=tonemap=mobius", StringComparison.Ordinal)
+    && hdrFilter.EndsWith("format=yuv420p", StringComparison.Ordinal),
+    "HDR conversion must linearize, tone-map, and end in 8-bit BT.709.");
+Require(
+    FfmpegFilters.ListsFilter(
+        " ... tonemap           V->V       Conversion to/from different dynamic ranges.\n"
+        + " .SC zscale            V->V       Apply resizing, colorspace and bit depth conversion.\n",
+        "zscale"),
+    "zscale must be detected in `ffmpeg -filters` output.");
+Require(
+    !FfmpegFilters.ListsFilter(
+        " ... tonemap           V->V       Conversion to/from different dynamic ranges.\n",
+        "zscale"),
+    "A build without zscale must fall back.");
+
+// #6: portrait video keeps the landscape pixel budget, and X stays within
+// its documented 1200 x 1900 portrait ceiling.
+string discordScale = VideoProcessor.OriginalCanvasScaleFilter(
+    CompatibilityProfile.PostSafeMp4,
+    null);
+Require(
+    discordScale.Contains("min(iw,1920)),min(iw,1080))", StringComparison.Ordinal)
+    && discordScale.Contains("min(ih,1080)),min(ih,1920))", StringComparison.Ordinal),
+    "Portrait video must be bounded by 1080 x 1920, not 1920 x 1080.");
+Require(
+    VideoProcessor.OriginalCanvasScaleFilter(
+        CompatibilityProfile.X,
+        (1920, 1080)).Contains("min(ih,1900))", StringComparison.Ordinal),
+    "X portrait output must stay within 1900 px.");
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { Width = 1080, Height = 1920 },
+        CompatibilityProfile.X),
+    "X keeps its documented 1900 px portrait ceiling.");
+Require(
+    VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { Width = 1068, Height = 1900 },
+        CompatibilityProfile.X),
+    "The X portrait output size must pass X checks.");
+Require(
+    MediaProbe.IsQuarterTurn(90)
+    && MediaProbe.IsQuarterTurn(-90)
+    && MediaProbe.IsQuarterTurn(270)
+    && !MediaProbe.IsQuarterTurn(180)
+    && !MediaProbe.IsQuarterTurn(0),
+    "Only 90/270 degree display rotation swaps width and height.");
+
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(
     UpdatePolicy.ShouldCheck(

@@ -17,7 +17,7 @@ internal static class Program
         VelopackApp.Build()
             .OnAfterInstallFastCallback(
                 _ => TryRunVelopackHook(
-                    services.ShellIntegration.Install))
+                    services.ShellIntegration.InstallDuringSetup))
             .OnBeforeUpdateFastCallback(
                 _ => TryRunVelopackHook(
                     services.ShellIntegration.PrepareForUpdate))

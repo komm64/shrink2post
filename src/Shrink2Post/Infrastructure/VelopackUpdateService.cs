@@ -11,6 +11,9 @@ internal sealed class VelopackUpdateService : IAppUpdateService
     private const string RepositoryUrl = "https://github.com/komm64/shrink2post";
     private const string UpdateMutexName =
         @"Local\komm64.Shrink2Post.UpdateCheck";
+    // A post action may keep a hidden Shrink2Post process alive while the
+    // update downloads; never let a stalled connection keep it alive forever.
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
     private readonly object _stateLock = new();
     private Task<AppUpdateCheckResult>? _activeCheck;
     private UpdateManager? _manager;
@@ -151,10 +154,13 @@ internal sealed class VelopackUpdateService : IAppUpdateService
                 return new AppUpdateCheckResult(AppUpdateCheckStatus.UpToDate);
             }
 
-            await manager.DownloadUpdatesAsync(
-                update,
-                progress: null,
-                cancelToken: CancellationToken.None);
+            using (var downloadTimeout = new CancellationTokenSource(DownloadTimeout))
+            {
+                await manager.DownloadUpdatesAsync(
+                    update,
+                    progress: null,
+                    cancelToken: downloadTimeout.Token);
+            }
 
             lock (_stateLock)
             {
