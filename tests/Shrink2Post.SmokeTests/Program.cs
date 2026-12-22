@@ -216,8 +216,8 @@ string discordScale = VideoProcessor.OriginalCanvasScaleFilter(
     CompatibilityProfile.PostSafeMp4,
     null);
 Require(
-    discordScale.Contains("min(iw,1920)),min(iw,1080))", StringComparison.Ordinal)
-    && discordScale.Contains("min(ih,1080)),min(ih,1920))", StringComparison.Ordinal),
+    discordScale.Contains("min(iw,1920),min(iw,1080))", StringComparison.Ordinal)
+    && discordScale.Contains("min(ih,1080),min(ih,1920))", StringComparison.Ordinal),
     "Portrait video must be bounded by 1080 x 1920, not 1920 x 1080.");
 Require(
     VideoProcessor.OriginalCanvasScaleFilter(
