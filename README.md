@@ -35,7 +35,7 @@ original without re-encoding it.
 |---|---|
 | Discord | Under 20 MB by default (10 MB fallback for servers still capped at 10 MB) |
 | X | Up to 512 MB and 2:20 for standard accounts, or Premium limits; converts formats X rejects, such as WebM |
-| Bluesky | Up to 300 MB and 3:00, at most 30 fps |
+| Bluesky | Up to 300 MB and 10:00, at most 30 fps |
 | Square | 1080 × 1080 with a blurred background, nothing cropped |
 | Shorts | 1080 × 1920 vertical with a blurred background, up to 3:00 |
 
