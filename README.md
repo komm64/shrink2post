@@ -35,9 +35,8 @@ clipboard. Nothing is uploaded.
 
 ## Install
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.5/Shrink2Post-win-Setup.exe)
-[![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.5/Shrink2Post-0.2.5-linux-x64.tar.gz)
-[![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.5/Shrink2Post-0.2.5-linux-arm64.tar.gz)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/latest/download/Shrink2Post-win-Setup.exe)
+[![Linux downloads](https://img.shields.io/badge/Linux-x64%20%2F%20ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/latest)
 
 ### Windows
 
@@ -46,7 +45,7 @@ administrator access, and adds the Shrink2Post submenu to File Explorer.
 
 ### Linux
 
-Choose the archive matching the machine:
+Under **Assets** on the latest release page, choose the archive matching your machine:
 
 - **x64** for ordinary Intel/AMD 64-bit Linux PCs.
 - **ARM64** for AArch64 machines such as ARM cloud instances and ARM Linux
@@ -56,7 +55,7 @@ Extract the archive, then install Shrink2Post and its per-user file-manager
 integration:
 
 ```sh
-tar -xzf Shrink2Post-0.2.5-linux-*.tar.gz
+tar -xzf Shrink2Post-*-linux-*.tar.gz
 cd Shrink2Post
 ./install-local.sh
 ```
