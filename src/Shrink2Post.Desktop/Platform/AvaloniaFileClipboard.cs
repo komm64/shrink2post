@@ -8,8 +8,14 @@ namespace Shrink2Post.Desktop.Platform;
 
 internal sealed class AvaloniaFileClipboard : IFileClipboard
 {
+    // When X11 cannot report who owns the clipboard (native Wayland backend,
+    // or no libX11 at all), keep the hidden process alive for a bounded time
+    // so the copied file can still be pasted.
+    private static readonly TimeSpan UnobservableOwnerRetention =
+        TimeSpan.FromMinutes(10);
     private readonly TopLevel _topLevel;
     private IntPtr _clipboardOwner;
+    private bool _ownershipUnobservable;
 
     public bool CanPersistAfterExit { get; private set; } = true;
 
@@ -42,16 +48,29 @@ internal sealed class AvaloniaFileClipboard : IFileClipboard
                 "The desktop clipboard is unavailable.");
         await clipboard.SetFileAsync(file);
         await clipboard.FlushAsync();
-        CanPersistAfterExit = !OperatingSystem.IsLinux()
-            || LinuxClipboardManagerIsAvailable();
-        _clipboardOwner = OperatingSystem.IsLinux()
-            ? GetSelectionOwner("CLIPBOARD")
-            : IntPtr.Zero;
+        if (!OperatingSystem.IsLinux())
+        {
+            CanPersistAfterExit = true;
+            _clipboardOwner = IntPtr.Zero;
+            _ownershipUnobservable = false;
+            return;
+        }
+
+        CanPersistAfterExit = LinuxClipboardManagerIsAvailable();
+        _clipboardOwner = GetSelectionOwner("CLIPBOARD");
+        _ownershipUnobservable = !CanPersistAfterExit
+            && _clipboardOwner == IntPtr.Zero;
     }
 
     public async Task WaitForOwnershipLostAsync(
         CancellationToken cancellationToken)
     {
+        if (_ownershipUnobservable)
+        {
+            await Task.Delay(UnobservableOwnerRetention, cancellationToken);
+            return;
+        }
+
         while (_clipboardOwner != IntPtr.Zero
                && GetSelectionOwner("CLIPBOARD") == _clipboardOwner)
         {
@@ -65,6 +84,24 @@ internal sealed class AvaloniaFileClipboard : IFileClipboard
     }
 
     private static IntPtr GetSelectionOwner(string selectionName)
+    {
+        try
+        {
+            return GetX11SelectionOwner(selectionName);
+        }
+        catch (DllNotFoundException)
+        {
+            // Pure Wayland systems may not ship libX11; the file is already
+            // on the Wayland clipboard, so treat ownership as unobservable.
+            return IntPtr.Zero;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    private static IntPtr GetX11SelectionOwner(string selectionName)
     {
         IntPtr display = XOpenDisplay(IntPtr.Zero);
         if (display == IntPtr.Zero)

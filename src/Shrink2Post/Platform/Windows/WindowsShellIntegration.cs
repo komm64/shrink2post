@@ -19,6 +19,10 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private static readonly TimeSpan PackageQueryTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PackageDeploymentTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan VelopackHookTimeout = TimeSpan.FromSeconds(10);
+
+    // Velopack terminates the after-install fast callback after 30 seconds
+    // (15 seconds for update callbacks), so leave time for process startup.
+    private static readonly TimeSpan VelopackInstallHookTimeout = TimeSpan.FromSeconds(20);
     private const string SharedMenuKey =
         @"Software\Classes\" + SharedMenuName;
     private static readonly string[] Associations =
@@ -52,11 +56,9 @@ internal sealed class WindowsShellIntegration : IShellIntegration
             && (!SupportsModernContextMenu() || IsModernPackageInstalled());
     }
 
-    public void Install()
-    {
-        InstallCore(PackageDeploymentTimeout);
-        _settings.ShellIntegrationEnabled = true;
-    }
+    public void Install() => InstallCore(PackageDeploymentTimeout);
+
+    public void InstallDuringSetup() => InstallCore(VelopackInstallHookTimeout);
 
     public void Uninstall()
     {
@@ -89,6 +91,11 @@ internal sealed class WindowsShellIntegration : IShellIntegration
     private void InstallCore(TimeSpan packageTimeout)
     {
         InstallClassicMenu();
+
+        // Persist before the slow package registration: if the installer
+        // kills this process mid-registration, later updates must still know
+        // to restore the Explorer integration.
+        _settings.ShellIntegrationEnabled = true;
         try
         {
             if (SupportsModernContextMenu())

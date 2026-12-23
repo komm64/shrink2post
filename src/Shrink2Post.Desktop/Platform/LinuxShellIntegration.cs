@@ -201,7 +201,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
             Type=Application
             Name=Shrink2Post
             Comment=Post-ready video compression
-            Exec={DesktopArgument(_executablePath)} %f
+            Exec={DesktopExecutable(_executablePath)} %f
             Icon=shrink2post
             Terminal=false
             Categories=AudioVideo;Utility;
@@ -262,7 +262,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
         contents.AppendLine("Name=Options…");
         contents.AppendLine("Icon=preferences-system");
         contents.AppendLine(
-            $"Exec={DesktopArgument(_executablePath)} --options");
+            $"Exec={DesktopExecutable(_executablePath)} --options");
 
         WriteTextAtomically(path, contents.ToString());
         MarkExecutable(path);
@@ -305,7 +305,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
             Name=Default profile
             MimeTypes=video/*;
             SelectionCount==1
-            Exec={DesktopArgument(_executablePath)} --options
+            Exec={DesktopExecutable(_executablePath)} --options
             """;
         WriteTextAtomically(
             Path.Combine(
@@ -654,7 +654,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
             Icon=preferences-system
             Description=Open Shrink2Post options
             MimeType=video
-            Exec={DesktopArgument(_executablePath)} --options
+            Exec={DesktopExecutable(_executablePath)} --options
             """;
         WriteTextAtomically(
             Path.Combine(
@@ -682,7 +682,7 @@ internal sealed class LinuxShellIntegration : IShellIntegration
     private string QuickDesktopCommand(
         string presetId,
         string filePlaceholder) =>
-        $"{DesktopArgument(_executablePath)} --quick "
+        $"{DesktopExecutable(_executablePath)} --quick "
         + $"{DesktopArgument(presetId)} {filePlaceholder}";
 
     private void WriteMarker()
@@ -871,13 +871,33 @@ internal sealed class LinuxShellIntegration : IShellIntegration
             .Replace("\n", "\\n", StringComparison.Ordinal)
             .Replace("\r", string.Empty, StringComparison.Ordinal);
 
-    private static string DesktopArgument(string value) =>
-        "\""
-        + value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("\"", "\\\"", StringComparison.Ordinal)
-            .Replace("`", "\\`", StringComparison.Ordinal)
-            .Replace("$", "\\$", StringComparison.Ordinal)
-        + "\"";
+    // GLib checks that Exec's program exists before expanding %% back to %,
+    // so a path containing % is launched through env instead.
+    internal static string DesktopExecutable(string path) =>
+        (path.Contains('%', StringComparison.Ordinal) ? "env " : string.Empty)
+        + DesktopArgument(path);
+
+    // Desktop Entry Specification, "The Exec key": an argument is first
+    // quoted for Exec (\, ", ` and $ escaped inside double quotes, literal %
+    // written as %%), then the whole value is escaped again as a key-file
+    // string, whose parser consumes one level of backslashes before Exec is
+    // tokenized.
+    internal static string DesktopArgument(string value)
+    {
+        string execQuoted =
+            "\""
+            + value.Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("\"", "\\\"", StringComparison.Ordinal)
+                .Replace("`", "\\`", StringComparison.Ordinal)
+                .Replace("$", "\\$", StringComparison.Ordinal)
+            + "\"";
+        return execQuoted
+            .Replace("%", "%%", StringComparison.Ordinal)
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("\t", "\\t", StringComparison.Ordinal)
+            .Replace("\r", "\\r", StringComparison.Ordinal);
+    }
 
     private static string ShellArgument(string value) =>
         "'"

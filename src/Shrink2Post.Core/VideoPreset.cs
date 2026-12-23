@@ -68,12 +68,12 @@ public sealed record VideoPreset(
             new(
                 "bluesky-300mb",
                 "Bluesky — under 300 MB",
-                "Up to 300 MB and 3:00, in a broadly compatible MP4 format.",
+                "Up to 300 MB and 10:00, in a broadly compatible MP4 format.",
                 "bluesky",
                 CanvasMode.Original,
                 CompatibilityProfile.Bluesky,
                 300_000_000,
-                180),
+                600),
             new(
                 "square-blur",
                 "Square — 1:1 blurred background",

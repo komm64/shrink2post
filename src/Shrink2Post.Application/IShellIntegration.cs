@@ -6,6 +6,10 @@ public interface IShellIntegration
 
     void Install();
 
+    // Called from the installer's post-install hook, which the installer
+    // terminates after a fixed time. Implementations must finish well within it.
+    void InstallDuringSetup() => Install();
+
     void Uninstall();
 
     void PrepareForUpdate();
