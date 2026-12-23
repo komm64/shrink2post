@@ -4,45 +4,66 @@ Right-click. Shrink. Paste.
 
 <img src="assets/shrink2post-logo.png" alt="Shrink2Post logo" width="420">
 
-Shrink2Post is a small Windows and Linux utility for making videos ready to
-post. Choose a target from the video right-click menu and Shrink2Post
-compresses or converts the file locally, then copies the result to the
-clipboard. Nothing is uploaded.
-
-## Features
-
-- Discord preset targeting 20 MB by default, with a 10 MB emergency fallback
-- X preset using standard or Premium limits and converting unsupported formats
-- Bluesky preset targeting 300 MB, 3 minutes, and at most 30 fps
-- Square 1:1 output with a blurred background
-- Vertical 9:16 Shorts output with a blurred background and 3-minute limit
-- One-click right-click actions: choose a target, process, and copy
-- Native Windows 11 submenu in the primary Explorer context menu, with Windows
-  10 and classic-menu support
-- Linux video right-click submenus for Dolphin, Thunar, PCManFM, Nautilus,
-  Nemo, Caja, and Pantheon Files, with script and conditional Open With
-  fallbacks for other file managers
-- Local processing through FFmpeg
-- Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
-- A 10-minute input limit checked before encoding
-- Original-file clipboard copy only when both size and format are compatible
-- Shared MP4/H.264/AAC compatibility checks across every preset
-- Tabbed Options/About window for Discord and X upload limits, supporter
-  credits, donation links, and library notices
-- Dedicated per-user output cache with Open and Clear controls in Options
-- Automatic updates checked only after a post action, at most once per day,
-  plus a manual check button in Windows About
-
-## Install
+**Turn any video into one that Discord, X, Bluesky or YouTube Shorts accepts,
+straight from the right-click menu.** Shrink2Post compresses or converts the
+file on your own PC and copies the result to the clipboard, ready to paste
+into a post. Nothing is uploaded. Free and open source.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows_10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-win-Setup.exe)
 [![Download for Linux x64](https://img.shields.io/badge/Download-Linux_x64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-0.2.4-linux-x64.tar.gz)
 [![Download for Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/komm64/shrink2post/releases/download/v0.2.4/Shrink2Post-0.2.4-linux-arm64.tar.gz)
 
+Windows 10/11 and Linux (x64, ARM64). Per-user install, no administrator
+access needed.
+
+<!-- A short GIF here (right-click a video, pick Discord, paste into a chat)
+     would show the whole idea in a few seconds. -->
+
+## How it works
+
+1. Right-click a video in File Explorer or your Linux file manager.
+2. Pick where it is going: **Discord**, **X**, **Bluesky**, **Square** or
+   **Shorts**.
+3. Paste. The finished file is already on the clipboard.
+
+If the video already fits the size and format limits, Shrink2Post copies the
+original without re-encoding it.
+
+## Presets
+
+| Preset | What you get |
+|---|---|
+| Discord | Under 20 MB by default (10 MB fallback for servers still capped at 10 MB) |
+| X | Up to 512 MB and 2:20 for standard accounts, or Premium limits; converts formats X rejects, such as WebM |
+| Bluesky | Up to 300 MB and 3:00, at most 30 fps |
+| Square | 1080 × 1080 with a blurred background, nothing cropped |
+| Shorts | 1080 × 1920 vertical with a blurred background, up to 3:00 |
+
+Inputs can be up to 10 minutes long; longer videos are rejected before encoding.
+
+Portrait phone video keeps its full resolution, and HDR clips are converted to
+normal SDR colour so they don't look washed out.
+
+## Why Shrink2Post
+
+- **Local and private:** videos never leave your machine. See the
+  [privacy policy](PRIVACY.md).
+- **Fast:** uses NVENC, Quick Sync or AMF hardware encoding when available,
+  with an x264 fallback.
+- **Out of the way:** no tray icon, service or startup entry. Updates are
+  checked only after you use it, at most once a day.
+- **Fits the menu you already use:** a native Windows 11 Explorer submenu with
+  Windows 10 and classic-menu support, and submenus for Dolphin, Thunar,
+  PCManFM, Nautilus, Nemo, Caja and Pantheon Files on Linux.
+
+## Install
+
 ### Windows
 
 Run `Shrink2Post-win-Setup.exe`. Installation is per user, does not require
 administrator access, and adds the Shrink2Post submenu to File Explorer.
+Current builds are not code-signed yet, so Windows may warn about an unknown
+publisher the first time.
 
 ### Linux
 
@@ -81,21 +102,6 @@ clipboard is replaced or the session ends. If automatic updates are enabled,
 selecting a Windows post action may start one asynchronous GitHub Release check.
 A downloaded update is applied after Shrink2Post exits.
 
-### Building Linux archives
-
-Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
-and ARM64 archives with:
-
-```powershell
-.\packaging\Build-LinuxRelease.ps1 -Version 0.2.4
-```
-
-Artifacts are written below `artifacts/linux-<version>`. The archive's
-`README-LINUX.md` lists the required FFmpeg and desktop-library packages. Run
-`./Shrink2Post --diagnostics` on the target machine before opening the GUI.
-`./install-local.sh` installs the app and per-user right-click integrations. No
-file manager is stopped or restarted by the installer.
-
 ## System changes and uninstall
 
 Shrink2Post is installed per user under `%LOCALAPPDATA%\Shrink2Post`. It adds a
@@ -127,7 +133,9 @@ An asset is covered by this policy only when Windows reports a valid
 Authenticode signature. A release explicitly marked as unsigned is not covered
 by the policy.
 
-## Development requirements
+## Development
+
+### Requirements
 
 - Windows 10 or later
 - [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0)
@@ -143,14 +151,14 @@ Shrink2Post looks for FFmpeg in this order:
 3. In a `tools` directory next to the executable
 4. On `PATH`
 
-## Development
+### Build and run
 
 ```powershell
 dotnet build .\src\Shrink2Post\Shrink2Post.csproj
 dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 ```
 
-## Architecture
+### Architecture
 
 - `src/Shrink2Post.Core` targets plain `net9.0` and contains video probing,
   compatibility checks, encoding plans, FFmpeg processing, and output-cache
@@ -190,6 +198,21 @@ Before release, review the live platform sources and run
 The About window displays the same supporter snapshot and ordering used by
 pixtube's `k64_supporters` integration. Refresh `data/supporters.json` from the
 authoritative `k64-supporters` repository before releases.
+
+### Building Linux archives
+
+Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
+and ARM64 archives with:
+
+```powershell
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.4
+```
+
+Artifacts are written below `artifacts/linux-<version>`. The archive's
+`README-LINUX.md` lists the required FFmpeg and desktop-library packages. Run
+`./Shrink2Post --diagnostics` on the target machine before opening the GUI.
+`./install-local.sh` installs the app and per-user right-click integrations. No
+file manager is stopped or restarted by the installer.
 
 ## License
 
