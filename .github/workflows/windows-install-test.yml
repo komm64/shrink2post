@@ -1,0 +1,232 @@
+name: windows install test (temporary)
+
+on:
+  push:
+    branches: [claude/win-install-test-0.2.5]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: 0.2.5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet tool restore
+
+      - name: Download v0.2.4 release
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force prev, old | Out-Null
+          gh release download v0.2.4 --repo $env:GITHUB_REPOSITORY --dir prev --pattern 'Shrink2Post-*-full.nupkg' --pattern 'RELEASES' --pattern 'releases.win.json'
+          gh release download v0.2.4 --repo $env:GITHUB_REPOSITORY --dir old --pattern 'Shrink2Post-win-Setup.exe'
+          Get-ChildItem prev, old
+
+      - name: Build 0.2.5 installer
+        shell: pwsh
+        run: |
+          .\packaging\Build-Release.ps1 -Version $env:VERSION -PreviousReleasesDirectory (Resolve-Path prev)
+          Get-ChildItem "artifacts\release-$env:VERSION\releases"
+
+      - name: Install, launch, process, update and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $results = [System.Collections.Generic.List[string]]::new()
+          $failed = $false
+          function Check([string]$name, [bool]$ok, [string]$detail = '') {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'}) $name $detail"
+            Write-Host $line
+            $script:results.Add($line)
+            if (-not $ok) { $script:failed = $true }
+          }
+          function Note([string]$line) { Write-Host "NOTE $line"; $script:results.Add("NOTE $line") }
+          $root = Join-Path $env:LOCALAPPDATA 'Shrink2Post'
+          $exe = Join-Path $root 'current\Shrink2Post.exe'
+          $update = Join-Path $root 'Update.exe'
+          $menuKey = 'HKCU:\Software\Classes\SystemFileAssociations\.mp4\shell\Shrink2Post'
+          $settingsKey = 'HKCU:\Software\komm64\Shrink2Post'
+          $newSetup = Resolve-Path "artifacts\release-$env:VERSION\releases\Shrink2Post-win-Setup.exe"
+          $newFull = Resolve-Path "artifacts\release-$env:VERSION\releases\Shrink2Post-$env:VERSION-full.nupkg"
+          Note ("Windows build " + [Environment]::OSVersion.Version.Build)
+
+          function Dump-Logs {
+            Get-ChildItem $root -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "----- $($_.FullName)"; Get-Content $_.FullName -Tail 60
+            }
+          }
+          function Uninstall-App([string]$label) {
+            if (Test-Path $update) {
+              $p = Start-Process $update -ArgumentList '--uninstall','--silent' -PassThru -Wait
+              Start-Sleep 5
+              Check "$label uninstall exit" ($p.ExitCode -eq 0) "(exit $($p.ExitCode))"
+            }
+            Check "$label uninstall removes Explorer menu" (-not (Test-Path $menuKey))
+            Check "$label uninstall removes settings" (-not (Test-Path $settingsKey))
+          }
+
+          # ---- 1. Fresh install of 0.2.5 ----
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $newSetup -ArgumentList '--silent' -PassThru -Wait
+          $sw.Stop()
+          Check 'fresh install exit' ($p.ExitCode -eq 0) "(exit $($p.ExitCode), $([int]$sw.Elapsed.TotalSeconds) s)"
+          Start-Sleep 5
+          Check 'app installed' (Test-Path $exe)
+          if (Test-Path $exe) { Check 'installed version' ((Get-Item $exe).VersionInfo.ProductVersion -like "$env:VERSION*") ((Get-Item $exe).VersionInfo.ProductVersion) }
+          Check 'classic Explorer menu written' (Test-Path $menuKey)
+          $enabled = (Get-ItemProperty $settingsKey -ErrorAction SilentlyContinue).ExplorerMenu
+          Check 'ExplorerMenu setting saved by install hook' ($null -ne $enabled -and "$enabled" -ne '0' -and "$enabled" -ne 'False') "(value '$enabled')"
+          $pkg = Get-AppxPackage -Name 'komm64.Shrink2Post' -ErrorAction SilentlyContinue
+          Note ("modern sparse package registered: " + [bool]$pkg)
+          Dump-Logs
+
+          # ---- 2. Launch ----
+          $app = Start-Process $exe -ArgumentList '--options' -PassThru
+          Start-Sleep 8
+          Check 'options window starts and stays up' (-not $app.HasExited) "(exited: $($app.HasExited))"
+          if (-not $app.HasExited) { Stop-Process $app -Force }
+
+          # ---- 3. Quick processing of a portrait clip ----
+          $ffmpeg = Get-ChildItem (Join-Path $root 'current') -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          $ffprobe = Get-ChildItem (Join-Path $root 'current') -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          Check 'bundled ffmpeg present' ($null -ne $ffmpeg)
+          if ($ffmpeg) {
+            $clip = Join-Path $env:RUNNER_TEMP 'portrait.mp4'
+            & $ffmpeg.FullName -v error -y -f lavfi -i testsrc2=size=1080x1920:rate=30 -f lavfi -i sine=frequency=440 -t 3 -c:v libx264 -profile:v high -pix_fmt yuv420p -b:v 40M -c:a aac $clip
+            $cache = Join-Path $env:LOCALAPPDATA 'komm64\Shrink2Post\Cache'
+            $q = Start-Process $exe -ArgumentList '--quick','x',$clip -PassThru
+            $done = $q.WaitForExit(180000)
+            if (-not $done) { Stop-Process $q -Force }
+            Check 'quick action finishes' $done
+            $out = Get-ChildItem $cache -Recurse -Filter *.mp4 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($out) {
+              $dims = & $ffprobe.FullName -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 $out.FullName
+              Check 'portrait output keeps 1080x1920' ($dims -eq '1080,1920') "($dims)"
+            } else {
+              Note 'no cached output found (the source may have been reused as already compatible)'
+            }
+          }
+
+          # ---- 3b. Release checklist conversions ----
+          function Probe([string]$file) {
+            $json = & $ffprobe.FullName -v error -show_entries 'stream=codec_type,codec_name,profile,pix_fmt,field_order,avg_frame_rate,r_frame_rate,channels,width,height' -of json $file | ConvertFrom-Json
+            $v = $json.streams | Where-Object codec_type -eq 'video' | Select-Object -First 1
+            $a = $json.streams | Where-Object codec_type -eq 'audio' | Select-Object -First 1
+            [pscustomobject]@{ V = $v; A = $a }
+          }
+          function Newest-Output { Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 }
+          function Run-Quick([string]$preset, [string]$file, [string]$label) {
+            $before = @(Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue).Count
+            $q = Start-Process $exe -ArgumentList '--quick',$preset,$file -PassThru
+            $ok = $q.WaitForExit(300000)
+            if (-not $ok) { Stop-Process $q -Force }
+            Check "$label finishes" $ok
+            $after = @(Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue).Count
+            return [pscustomobject]@{ Created = ($after -gt $before); Out = (Newest-Output) }
+          }
+          if ($ffmpeg) {
+            $webm = Join-Path $env:RUNNER_TEMP 'clip60.webm'
+            & $ffmpeg.FullName -v error -y -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440:sample_rate=48000 -ac 2 -t 4 -c:v libvpx-vp9 -b:v 2M -c:a libopus $webm
+            Check 'test WebM created' (Test-Path $webm)
+
+            $r = Run-Quick 'x' $webm 'X WebM'
+            if ($r.Out) {
+              $p = Probe $r.Out.FullName
+              Check 'X: H.264 High' ($p.V.codec_name -eq 'h264' -and $p.V.profile -eq 'High') "($($p.V.codec_name) $($p.V.profile))"
+              Check 'X: 60 fps' ($p.V.avg_frame_rate -eq '60/1') "($($p.V.avg_frame_rate))"
+              Check 'X: yuv420p progressive' ($p.V.pix_fmt -eq 'yuv420p' -and ($p.V.field_order -in @('progressive', $null, ''))) "($($p.V.pix_fmt) $($p.V.field_order))"
+              Check 'X: AAC-LC stereo' ($p.A.codec_name -eq 'aac' -and $p.A.profile -eq 'LC' -and $p.A.channels -eq 2) "($($p.A.codec_name) $($p.A.profile) $($p.A.channels)ch)"
+            } else { Check 'X WebM produced output' $false }
+
+            $r = Run-Quick 'bluesky-300mb' $webm 'Bluesky WebM'
+            if ($r.Out) {
+              $p = Probe $r.Out.FullName
+              Check 'Bluesky: H.264 High yuv420p' ($p.V.codec_name -eq 'h264' -and $p.V.profile -eq 'High' -and $p.V.pix_fmt -eq 'yuv420p') "($($p.V.codec_name) $($p.V.profile) $($p.V.pix_fmt))"
+              Check 'Bluesky: 30 fps' ($p.V.avg_frame_rate -eq '30/1') "($($p.V.avg_frame_rate))"
+              Check 'Bluesky: AAC-LC stereo' ($p.A.codec_name -eq 'aac' -and $p.A.profile -eq 'LC' -and $p.A.channels -eq 2) "($($p.A.codec_name) $($p.A.profile) $($p.A.channels)ch)"
+            } else { Check 'Bluesky WebM produced output' $false }
+
+            $small = Join-Path $env:RUNNER_TEMP 'small.mp4'
+            & $ffmpeg.FullName -v error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -ac 2 -t 3 -c:v libx264 -profile:v high -pix_fmt yuv420p -c:a aac -movflags +faststart $small
+            $r = Run-Quick 'discord-10mb' $small 'Discord compatible MP4'
+            Check 'compatible under-limit MP4 reused without encoding' (-not $r.Created)
+
+            $big = Join-Path $env:RUNNER_TEMP 'big.mp4'
+            & $ffmpeg.FullName -v error -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i 'anoisesrc=color=white' -ac 2 -t 20 -c:v libx264 -profile:v high -pix_fmt yuv420p -preset ultrafast -b:v 30M -c:a aac $big
+            Note ("Discord test input bytes: " + (Get-Item $big).Length)
+            $r = Run-Quick 'discord-10mb' $big 'Discord 20 MB'
+            if ($r.Out) { Check 'Discord default output < 20,000,000 bytes' ($r.Out.Length -lt 20000000) "($($r.Out.Length))" } else { Check 'Discord default produced output' $false }
+            New-Item -Force $settingsKey | Out-Null
+            Set-ItemProperty $settingsKey -Name Discord10MB -Value 1 -Type DWord
+            $r = Run-Quick 'discord-10mb' $big 'Discord 10 MB fallback'
+            if ($r.Out) { Check 'Discord fallback output < 10,000,000 bytes' ($r.Out.Length -lt 10000000) "($($r.Out.Length))" } else { Check 'Discord fallback produced output' $false }
+            Set-ItemProperty $settingsKey -Name Discord10MB -Value 0 -Type DWord
+
+            $land = Join-Path $env:RUNNER_TEMP 'land.mp4'
+            & $ffmpeg.FullName -v error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -ac 2 -t 3 -c:v libx264 -pix_fmt yuv420p -c:a aac $land
+            $r = Run-Quick 'vertical-blur' $land 'Shorts'
+            if ($r.Out) {
+              $p = Probe $r.Out.FullName
+              Check 'Shorts output 1080x1920' ($p.V.width -eq 1080 -and $p.V.height -eq 1920) "($($p.V.width)x$($p.V.height))"
+            } else { Check 'Shorts produced output' $false }
+            Note 'Shorts over-180-second rejection is covered by the C# smoke tests (EnsureDurationIsAllowed); the installed app shows a dialog for it.'
+
+            # Classic Explorer submenu: run the registered command exactly as Explorer would.
+            $cmdKey = Get-ChildItem 'HKCU:\Software\Classes\Shrink2Post.ContextMenu\shell' -ErrorAction SilentlyContinue |
+              ForEach-Object { Get-ItemProperty (Join-Path $_.PSPath 'command') -ErrorAction SilentlyContinue } |
+              Where-Object { $_.'(default)' -like '*--quick*vertical-blur*' } | Select-Object -First 1
+            Check 'classic submenu has a Shorts command' ($null -ne $cmdKey)
+            if ($cmdKey) {
+              $cmdLine = $cmdKey.'(default)'.Replace('%1', $land)
+              Note "classic command: $($cmdKey.'(default)')"
+              $before = @(Get-ChildItem $cache -Recurse -File).Count
+              $proc = Start-Process cmd.exe -ArgumentList '/c', "`"$cmdLine`"" -PassThru -Wait
+              $deadline = (Get-Date).AddMinutes(3)
+              while ((Get-Process Shrink2Post -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
+              $after = @(Get-ChildItem $cache -Recurse -File).Count
+              Check 'classic submenu command processes the file' ($after -gt $before)
+            }
+
+            # No resident processes, services, tasks or startup entries.
+            Start-Sleep 3
+            Check 'no Shrink2Post process left after processing' (-not (Get-Process Shrink2Post -ErrorAction SilentlyContinue))
+            Check 'no Shrink2Post service' (-not (Get-Service | Where-Object { $_.Name -like '*Shrink2Post*' -or $_.DisplayName -like '*Shrink2Post*' }))
+            Check 'no Shrink2Post scheduled task' (-not (Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like '*Shrink2Post*' }))
+            $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+            Check 'no Shrink2Post startup entry' (-not ($run.PSObject.Properties | Where-Object { "$($_.Value)" -like '*Shrink2Post*' }))
+            $sig = Get-AuthenticodeSignature $newSetup
+            Note "Setup Authenticode status: $($sig.Status)"
+          }
+
+          Uninstall-App 'fresh'
+          Dump-Logs
+
+          # ---- 4. Update from 0.2.4 ----
+          $p = Start-Process (Resolve-Path 'old\Shrink2Post-win-Setup.exe') -ArgumentList '--silent' -PassThru -Wait
+          Start-Sleep 5
+          Check '0.2.4 install exit' ($p.ExitCode -eq 0) "(exit $($p.ExitCode))"
+          Check '0.2.4 Explorer menu' (Test-Path $menuKey)
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $update -ArgumentList 'apply','--norestart','--package',$newFull -PassThru -Wait
+          $sw.Stop()
+          Check 'update apply exit' ($p.ExitCode -eq 0) "(exit $($p.ExitCode), $([int]$sw.Elapsed.TotalSeconds) s)"
+          Start-Sleep 5
+          if (Test-Path $exe) { Check 'updated version' ((Get-Item $exe).VersionInfo.ProductVersion -like "$env:VERSION*") ((Get-Item $exe).VersionInfo.ProductVersion) }
+          Check 'Explorer menu after update' (Test-Path $menuKey)
+          $enabled = (Get-ItemProperty $settingsKey -ErrorAction SilentlyContinue).ExplorerMenu
+          Note "ExplorerMenu after update: '$enabled'"
+          Start-Sleep 3
+          Check 'no Shrink2Post process left after update' (-not (Get-Process Shrink2Post -ErrorAction SilentlyContinue))
+          Dump-Logs
+          Uninstall-App 'updated'
+
+          $results | Out-File -Encoding utf8 results.txt
+          "## Results`n" + ($results -join "`n") >> $env:GITHUB_STEP_SUMMARY
+          if ($failed) { exit 1 }
