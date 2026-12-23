@@ -13,7 +13,7 @@ clipboard. Nothing is uploaded.
 
 - Discord preset targeting 20 MB by default, with a 10 MB emergency fallback
 - X preset using standard or Premium limits and converting unsupported formats
-- Bluesky preset targeting 300 MB, 3 minutes, and at most 30 fps
+- Bluesky preset targeting 300 MB, 10 minutes, and at most 30 fps
 - Square 1:1 output with a blurred background
 - Vertical 9:16 Shorts output with a blurred background and 3-minute limit
 - One-click right-click actions: choose a target, process, and copy

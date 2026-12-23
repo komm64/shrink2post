@@ -6,6 +6,8 @@ Linux and Windows desktop integration more reliable.
 - Keeps portrait phone video at full size: a 1080x1920 clip stays 1080x1920
   for Discord, X and Bluesky instead of shrinking to 608x1080
 - Treats phone recordings saved with rotation metadata as portrait
+- Bluesky: accepts videos up to 10 minutes, matching the current Bluesky
+  client limit (was 3 minutes)
 - Applies the frame-rate cap to variable-frame-rate clips that briefly reach
   120 fps
 - Converts HDR (PQ and HLG) video to standard SDR colour instead of posting it

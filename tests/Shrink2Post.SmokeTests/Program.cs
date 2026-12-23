@@ -30,8 +30,8 @@ Require(
     "X Premium platform duration must be four hours.");
 Require(bluesky.TargetBytes == 300_000_000, "Bluesky limit must be 300 MB.");
 Require(
-    bluesky.MaximumDurationSeconds == 180,
-    "Bluesky duration must be 180 seconds.");
+    bluesky.MaximumDurationSeconds == 600,
+    "Bluesky duration must be 10 minutes.");
 Require(
     shorts.MaximumDurationSeconds == 180,
     "YouTube Shorts duration must be 180 seconds.");
@@ -46,15 +46,15 @@ Require(
         useDiscord10MbFallback: false).Any(preset => preset.Id == VideoPreset.XId),
     "X must remain available for Premium format conversion.");
 VideoProcessor.EnsureDurationIsAllowed(140, x);
-VideoProcessor.EnsureDurationIsAllowed(180, bluesky);
+VideoProcessor.EnsureDurationIsAllowed(600, bluesky);
 VideoProcessor.EnsureDurationIsAllowed(180, shorts);
 VideoProcessor.EnsureDurationIsAllowed(600, premiumX);
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(141, x),
     "X must reject videos over 140 seconds.");
 RequireThrows(
-    () => VideoProcessor.EnsureDurationIsAllowed(181, bluesky),
-    "Bluesky must reject videos over 180 seconds.");
+    () => VideoProcessor.EnsureDurationIsAllowed(601, bluesky),
+    "Bluesky must reject videos over 10 minutes.");
 RequireThrows(
     () => VideoProcessor.EnsureDurationIsAllowed(181, shorts),
     "YouTube Shorts must reject videos over 180 seconds.");
