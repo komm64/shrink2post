@@ -18,7 +18,8 @@ The per-user installation:
 - adds a Start menu shortcut;
 - adds per-user Explorer context-menu registrations;
 - registers a sparse application package for the primary Explorer menu on
-  Windows 11; and
+  Windows 11 when Developer Mode is on (otherwise use **Show more options**);
+  and
 - stores Shrink2Post settings for the current Windows user.
 
 During use, converted videos are stored in

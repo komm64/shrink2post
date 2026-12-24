@@ -17,8 +17,8 @@ clipboard. Nothing is uploaded.
 - Square 1:1 output with a blurred background
 - Vertical 9:16 Shorts output with a blurred background and 3-minute limit
 - One-click right-click actions: choose a target, process, and copy
-- Native Windows 11 submenu in the primary Explorer context menu, with Windows
-  10 and classic-menu support
+- Explorer submenu on Windows 10 and 11. On Windows 11 it is under **Show more
+  options**; see [Windows 11 menu](#windows-11-menu) for the primary menu
 - Linux video right-click submenus for Dolphin, Thunar, PCManFM, Nautilus,
   Nemo, Caja, and Pantheon Files, with script and conditional Open With
   fallbacks for other file managers
@@ -40,8 +40,20 @@ clipboard. Nothing is uploaded.
 
 ### Windows
 
-Run `Shrink2Post-win-Setup.exe`. Installation is per user, does not require
-administrator access, and adds the Shrink2Post submenu to File Explorer.
+Run `Shrink2Post-win-Setup.exe`. It installs Shrink2Post for the current user
+and adds the Shrink2Post submenu to File Explorer.
+
+Shrink2Post itself does not need administrator access. It does need the .NET 9
+Desktop Runtime and the Visual C++ 2015-2022 Redistributable (x64). If either is
+missing, Setup offers to download it from Microsoft and install it for the whole
+PC, and Windows asks for administrator approval for that step.
+
+#### Windows 11 menu
+
+Right-click a video and choose **Show more options** (or press Shift+F10) to find
+**Shrink2Post**. The primary Windows 11 menu accepts only signed extensions unless
+Developer Mode is on, and current builds are not signed yet. With Developer Mode
+on during installation, Shrink2Post appears in the primary menu too.
 
 ### Linux
 
@@ -99,8 +111,9 @@ file manager is stopped or restarted by the installer.
 
 Shrink2Post is installed per user under `%LOCALAPPDATA%\Shrink2Post`. It adds a
 Start menu shortcut, per-user settings, and Explorer context-menu registrations.
-On Windows 11 it also registers a sparse application package for the primary
-Explorer menu. These changes are shown by the installer before installation.
+On Windows 11 it also tries to register a sparse application package for the
+primary Explorer menu, which succeeds only as described in
+[Windows 11 menu](#windows-11-menu). Setup starts without a confirmation page.
 
 Uninstall from **Windows Settings > Apps > Installed apps > Shrink2Post >
 Uninstall**. The uninstaller removes the application, shortcut, Explorer
@@ -170,9 +183,10 @@ dotnet run --project .\tests\Shrink2Post.SmokeTests\Shrink2Post.SmokeTests.cspro
 
 Use **Add Explorer menu** in a development build to register the command for the
 current user. Right-click a video, select **Shrink2Post** in the primary Windows
-11 context menu, and choose a preset from its submenu. Processing starts
-immediately and the resulting file is copied to the clipboard. A compatible
-classic submenu remains available under **Show more options** and on Windows 10.
+11 context menu (needs Developer Mode), and choose a preset from its submenu.
+Processing starts immediately and the resulting file is copied to the clipboard.
+A compatible classic submenu remains available under **Show more options** and on
+Windows 10.
 The submenu also provides **Options…** after a separator. Launching Shrink2Post
 normally opens About with these right-click instructions; video selection and
 processing start from the file-manager menu rather than a standalone picker.
