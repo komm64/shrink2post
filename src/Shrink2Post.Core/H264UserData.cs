@@ -2,13 +2,15 @@ using System.Text;
 
 namespace Shrink2Post.Core;
 
+// Finds what cameras and apps write into a stream. It is no protection against a
+// file that was made to hide data, for example behind a broken unit header.
 internal static class H264UserData
 {
     private const int SeiUnitType = 6;
     private const char TrailingBits = '\u0080';
 
     // Closed captions (ATSC A/53) are the only registered data that is kept.
-    private const string CaptionHeader = "\u00B5\u0000\u0031GA94";
+    private const string CaptionHeader = "\u00B5\u0000\u0031GA94\u0003";
 
     // x264 writes only its version and settings.
     private static readonly string X264Uuid = Encoding.Latin1.GetString(

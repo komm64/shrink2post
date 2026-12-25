@@ -307,7 +307,7 @@ Require(
     HasOption(
         userDataArguments,
         "-bsf:v",
-        "h264_mp4toannexb,filter_units=pass_types=0|6|24-31")
+        "h264_mp4toannexb,filter_units=pass_types=0|6|16-18|22-31")
     && userDataArguments.Contains("-xerror"),
     "Every unit that can hold user data must be read, and damage must fail.");
 string timing = SeiMessage(1, "\u0012\u0034");
@@ -331,6 +331,7 @@ foreach ((string name, string stream, bool expected) in new[]
              ("x264 settings after an escaped byte", SeiUnit(escapedTiming, x264Settings), false),
              ("a size beyond the end", SeiUnit("\u0001\u0009\u0012"), true),
              ("captions", SeiUnit(SeiMessage(4, "\u00B5\0\u0031GA94\u0003")), false),
+             ("other data with the caption prefix", SeiUnit(SeiMessage(4, "\u00B5\0\u0031GA94\u007F")), true),
              ("other registered data", SeiUnit(SeiMessage(4, "\u00B5\0\u0031DTG1")), true),
              ("an unknown message type", SeiUnit(SeiMessage(200, "\u0001")), true),
              ("a recovery point", SeiUnit(SeiMessage(6, "\u0001")), false),

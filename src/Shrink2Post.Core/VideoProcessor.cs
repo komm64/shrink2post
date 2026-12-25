@@ -502,8 +502,8 @@ public sealed class VideoProcessor
     ];
 
     // Writes only the units that can hold user data: SEI (type 6) and the types
-    // that H.264 leaves free for applications (0 and 24-31). -xerror: a damaged
-    // packet must fail instead of being skipped.
+    // that H.264 leaves free (0 and 24-31) or reserves (16-18, 22 and 23).
+    // -xerror: a damaged packet must fail instead of being skipped.
     internal static List<string> UserDataArguments(string inputPath) =>
     [
         "-hide_banner",
@@ -512,7 +512,7 @@ public sealed class VideoProcessor
         "-i", inputPath,
         "-map", "0:v:0",
         "-c", "copy",
-        "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=0|6|24-31",
+        "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=0|6|16-18|22-31",
         "-f", "h264",
         "pipe:1",
     ];
