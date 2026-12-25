@@ -31,7 +31,7 @@ fail()
 pixel_format()
 {
     ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt \
-        -of csv=p=0 "$1"
+        -of default=nw=1:nk=1 "$1"
 }
 
 # Prints the coded size, and the rotation if there is one.
@@ -74,8 +74,9 @@ check_conversion()
 
     # The cache keeps earlier outputs, so check the file that was copied.
     output=${copied#file://}
-    codecs=$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$output" |
-        paste -sd, -)
+    # Not csv: it adds an empty field for a stream with rotation.
+    codecs=$(ffprobe -v error -show_entries stream=codec_name \
+        -of default=nw=1:nk=1 "$output" | paste -sd, -)
     [ "$codecs" = h264,aac ] || fail "$name: unexpected output codecs: $codecs"
     format=$(pixel_format "$output")
     [ "$format" = yuv420p ] || fail "$name: unexpected output pixel format: $format"

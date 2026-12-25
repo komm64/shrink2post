@@ -51,7 +51,7 @@ public sealed record VideoPreset(
             new(
                 DiscordId,
                 $"Discord — under {discordLimit}",
-                $"Keeps compatible files under {discordLimit}; converts or compresses the rest.",
+                $"Does not re-encode compatible files under {discordLimit}; converts or compresses the rest.",
                 "discord",
                 CanvasMode.Original,
                 CompatibilityProfile.PostSafeMp4,
