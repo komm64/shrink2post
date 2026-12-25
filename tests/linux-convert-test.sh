@@ -181,3 +181,31 @@ for extension in mp4 mov; do
     [ "$actual" = "$expected" ] || fail "$name: $actual instead of $expected"
     printf '%s\n' "PASS $name: no source metadata, and the picture is upright"
 done
+
+# #18: a video that needs no conversion is converted when copying it fails, or
+# when the copy cannot be read.
+real_ffmpeg=$(command -v ffmpeg)
+mkdir "$work_root/bad-copy"
+ln -s "$(command -v ffprobe)" "$work_root/bad-copy/ffprobe"
+cat >"$work_root/bad-copy/ffmpeg" <<EOF
+#!/bin/sh
+case " \$* " in
+    *" -c copy "*".mp4 ")
+        for output; do :; done
+        printf 'broken' >"\$output"
+        : >"$work_root/copy-tried"
+        exit "\$COPY_EXIT_CODE" ;;
+esac
+exec "$real_ffmpeg" "\$@"
+EOF
+chmod +x "$work_root/bad-copy/ffmpeg"
+export SHRINK2POST_FFMPEG="$work_root/bad-copy"
+for COPY_EXIT_CODE in 1 0; do
+    export COPY_EXIT_CODE
+    rm -f -- "$work_root/copy-tried"
+    check_conversion discord-10mb "$work_root/plain.mp4"
+    [ -e "$work_root/copy-tried" ] || fail "$name: the app did not try to copy"
+    [ "$(stream_hashes "$output")" != "$(stream_hashes "$work_root/plain.mp4")" ] ||
+        fail "$name: the video was not converted"
+    printf '%s\n' "PASS $name: converted after a bad copy (exit code $COPY_EXIT_CODE)"
+done
