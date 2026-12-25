@@ -22,6 +22,10 @@ On Windows this is normally
 from Options. Cache clearing refuses to delete unrecognized entries or recurse
 into subdirectories.
 
+Every output video, even one that needs no conversion, is a new file without the
+source's location, title, other tags, and chapters. Its name carries no ID of the
+installation.
+
 The output file is placed on the system clipboard. Other applications receive
 the file only when the user pastes it or otherwise gives those applications
 clipboard access.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Shrink2Post.Core;
 
@@ -10,6 +11,20 @@ public sealed class VideoProcessor
     private const double TargetUtilization = 0.94;
     private const double RetrySafetyFactor = 0.95;
     private const double MaximumDurationSeconds = 10 * 60;
+
+    // The one place that decides what is removed from every output: location,
+    // title, other tags and chapters. FFmpeg copies them by default.
+    private static readonly string[] MetadataRemovalArguments =
+    [
+        "-map_metadata", "-1",
+        "-map_chapters", "-1",
+    ];
+
+    // Must run before scaling, which would mix the two fields of an interlaced
+    // frame for good. Progressive frames pass through unchanged.
+    private const string DeinterlaceFilter =
+        "bwdif=mode=send_frame:parity=auto:deint=interlaced";
+
     private readonly IFfmpegLocator _ffmpegLocator;
     private readonly OutputCache _outputCache;
     private VideoEncoderPlan? _encoder;
@@ -40,9 +55,6 @@ public sealed class VideoProcessor
             throw new FileNotFoundException("The selected video no longer exists.", inputPath);
         }
 
-        long inputBytes = new FileInfo(inputPath).Length;
-        bool alreadyWithinSizeLimit = preset.TargetBytes is not long maximumBytes
-            || inputBytes <= maximumBytes;
         FfmpegTools tools = _ffmpegLocator.Find();
         StatusChanged?.Invoke("Reading video information…");
         MediaInfo media = await MediaProbe.ReadAsync(
@@ -51,19 +63,122 @@ public sealed class VideoProcessor
             cancellationToken);
         EnsureDurationIsAllowed(media.DurationSeconds, preset);
 
-        bool isCompatible = VideoCompatibility.IsCompatible(
-            inputPath,
-            media,
-            preset.Compatibility);
-        if (preset.Canvas is CanvasMode.Original
-            && alreadyWithinSizeLimit
-            && isCompatible)
-        {
-            StatusChanged?.Invoke(
-                "Already within the size and format limits; using the original…");
-            return new VideoProcessResult(inputPath);
-        }
+        bool canCopyStreams = preset.Canvas is CanvasMode.Original
+            && IsWithinSizeLimit(inputPath, preset)
+            && VideoCompatibility.IsCompatible(
+                inputPath,
+                media,
+                preset.Compatibility);
+        IDisposable cacheLease = _outputCache.AcquireUsageLease();
+        string? outputPath = null;
 
+        try
+        {
+            outputPath = _outputCache.CreateOutputPath(
+                inputPath,
+                preset.OutputSuffix);
+            if (!canCopyStreams
+                || !await TryCopyStreamsAsync(
+                    tools,
+                    inputPath,
+                    outputPath,
+                    preset,
+                    cancellationToken))
+            {
+                await EncodeAsync(
+                    tools,
+                    inputPath,
+                    outputPath,
+                    preset,
+                    media,
+                    cancellationToken);
+            }
+
+            return new VideoProcessResult(outputPath, cacheLease);
+        }
+        catch
+        {
+            if (outputPath is not null)
+            {
+                _outputCache.TryDeleteGeneratedFile(outputPath);
+            }
+
+            cacheLease.Dispose();
+            throw;
+        }
+    }
+
+    // Returns false when the video must be encoded instead: it holds private
+    // user data, or the copy fails or misses the preset's limits.
+    private async Task<bool> TryCopyStreamsAsync(
+        FfmpegTools tools,
+        string inputPath,
+        string outputPath,
+        VideoPreset preset,
+        CancellationToken cancellationToken)
+    {
+        StatusChanged?.Invoke(
+            "Already within the size and format limits; removing metadata…");
+        try
+        {
+            // Some cameras write the location into the H.264 stream. Encoding
+            // drops it; a copy would keep it.
+            string userData = await ProcessRunner.RunAsync(
+                tools.FfmpegPath,
+                UserDataArguments(inputPath),
+                cancellationToken,
+                Encoding.Latin1);
+            if (H264UserData.IsPresent(userData))
+            {
+                return false;
+            }
+
+            await ProcessRunner.RunAsync(
+                tools.FfmpegPath,
+                CopyArguments(inputPath, outputPath),
+                cancellationToken);
+            return IsWithinSizeLimit(outputPath, preset)
+                && await IsOutputCompatibleAsync(
+                    tools,
+                    outputPath,
+                    preset,
+                    cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private async Task<bool> IsOutputCompatibleAsync(
+        FfmpegTools tools,
+        string outputPath,
+        VideoPreset preset,
+        CancellationToken cancellationToken)
+    {
+        StatusChanged?.Invoke("Verifying the output…");
+        MediaInfo outputMedia = await MediaProbe.ReadAsync(
+            tools.FfprobePath,
+            outputPath,
+            cancellationToken);
+        return VideoCompatibility.IsCompatible(
+            outputPath,
+            outputMedia,
+            preset.Compatibility);
+    }
+
+    private static bool IsWithinSizeLimit(string path, VideoPreset preset) =>
+        preset.TargetBytes is not long maximumBytes
+        || new FileInfo(path).Length <= maximumBytes;
+
+    private async Task EncodeAsync(
+        FfmpegTools tools,
+        string inputPath,
+        string outputPath,
+        VideoPreset preset,
+        MediaInfo media,
+        CancellationToken cancellationToken)
+    {
         string? toneMapFilter = null;
         bool tagAsBt709 = false;
         if (VideoCompatibility.RequiresHdrToSdr(media))
@@ -89,75 +204,53 @@ public sealed class VideoProcessor
         VideoEncoderPlan encoder = _encoder ??= await VideoEncoderSelector.SelectAsync(
                 tools.FfmpegPath,
                 cancellationToken);
-        IDisposable cacheLease = _outputCache.AcquireUsageLease();
-        string? outputPath = null;
 
-        try
+        if (preset.TargetBytes is long targetBytes)
         {
-            outputPath = _outputCache.CreateOutputPath(
-                inputPath,
-                preset.OutputSuffix);
-            if (preset.TargetBytes is long targetBytes)
-            {
-                long encodingTargetBytes = alreadyWithinSizeLimit
-                    ? Math.Min(
-                        targetBytes,
-                        (long)Math.Ceiling(inputBytes / TargetUtilization))
-                    : targetBytes;
-                await EncodeToTargetAsync(
-                    tools.FfmpegPath,
-                    inputPath,
-                    outputPath,
-                    preset,
-                    encodingTargetBytes,
+            bool alreadyWithinSizeLimit = IsWithinSizeLimit(inputPath, preset);
+            long encodingTargetBytes = alreadyWithinSizeLimit
+                ? Math.Min(
                     targetBytes,
-                    media.DurationSeconds,
-                    encoder,
-                    colorPlan,
-                    alreadyWithinSizeLimit
-                        ? "Converting to a post-ready MP4…"
-                        : "Compressing to the selected size…",
-                    cancellationToken);
-            }
-            else
-            {
-                StatusChanged?.Invoke($"Formatting with {encoder.DisplayName}…");
-                await EncodeQualityAsync(
-                    tools.FfmpegPath,
-                    inputPath,
-                    outputPath,
-                    preset,
-                    encoder,
-                    colorPlan,
-                    cancellationToken);
-            }
-
-            StatusChanged?.Invoke("Verifying the output…");
-            MediaInfo outputMedia = await MediaProbe.ReadAsync(
-                tools.FfprobePath,
+                    (long)Math.Ceiling(
+                        new FileInfo(inputPath).Length / TargetUtilization))
+                : targetBytes;
+            await EncodeToTargetAsync(
+                tools.FfmpegPath,
+                inputPath,
                 outputPath,
+                preset,
+                encodingTargetBytes,
+                targetBytes,
+                media.DurationSeconds,
+                encoder,
+                colorPlan,
+                alreadyWithinSizeLimit
+                    ? "Converting to a post-ready MP4…"
+                    : "Compressing to the selected size…",
                 cancellationToken);
-            if (!VideoCompatibility.IsCompatible(
-                    outputPath,
-                    outputMedia,
-                    preset.Compatibility))
-            {
-                throw new InvalidOperationException(
-                    "The converted video did not meet the selected service's "
-                    + "format requirements.");
-            }
-
-            return new VideoProcessResult(outputPath, cacheLease);
         }
-        catch
+        else
         {
-            if (outputPath is not null)
-            {
-                _outputCache.TryDeleteGeneratedFile(outputPath);
-            }
+            StatusChanged?.Invoke($"Formatting with {encoder.DisplayName}…");
+            await EncodeQualityAsync(
+                tools.FfmpegPath,
+                inputPath,
+                outputPath,
+                preset,
+                encoder,
+                colorPlan,
+                cancellationToken);
+        }
 
-            cacheLease.Dispose();
-            throw;
+        if (!await IsOutputCompatibleAsync(
+                tools,
+                outputPath,
+                preset,
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "The converted video did not meet the selected service's "
+                + "format requirements.");
         }
     }
 
@@ -348,8 +441,7 @@ public sealed class VideoProcessor
             "-ac", "2",
             "-b:a", $"{audioBitrateKbps}k",
             "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart",
-            outputPath,
+            .. OutputArguments(outputPath),
         ]);
 
         await ProcessRunner.RunAsync(ffmpegPath, arguments, cancellationToken);
@@ -381,8 +473,7 @@ public sealed class VideoProcessor
             "-ac", "2",
             "-b:a", $"{StandardAudioBitrateKbps}k",
             "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart",
-            outputPath,
+            .. OutputArguments(outputPath),
         ]);
 
         await ProcessRunner.RunAsync(ffmpegPath, arguments, cancellationToken);
@@ -399,6 +490,38 @@ public sealed class VideoProcessor
         "-hide_banner",
         "-loglevel", "error",
         "-i", inputPath,
+    ];
+
+    internal static List<string> CopyArguments(string inputPath, string outputPath) =>
+    [
+        .. CommonInputArguments(inputPath),
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
+        "-c", "copy",
+        .. OutputArguments(outputPath),
+    ];
+
+    // Writes only the units that can hold user data: SEI (type 6) and the types
+    // that H.264 leaves free (0 and 24-31) or reserves (16-18, 22 and 23).
+    // -xerror: a damaged packet must fail instead of being skipped.
+    internal static List<string> UserDataArguments(string inputPath) =>
+    [
+        "-hide_banner",
+        "-loglevel", "error",
+        "-xerror",
+        "-i", inputPath,
+        "-map", "0:v:0",
+        "-c", "copy",
+        "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=0|6|16-18|22-31",
+        "-f", "h264",
+        "pipe:1",
+    ];
+
+    internal static List<string> OutputArguments(string outputPath) =>
+    [
+        .. MetadataRemovalArguments,
+        "-movflags", "+faststart",
+        outputPath,
     ];
 
     // Bounds are (long side, short side) so portrait video gets the same
@@ -470,9 +593,8 @@ public sealed class VideoProcessor
             [
                 "-map", "0:v:0",
                 "-vf",
-                (preset.Compatibility is CompatibilityProfile.X
-                    ? "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
-                    : string.Empty)
+                DeinterlaceFilter
+                + ","
                 + OriginalCanvasScaleFilter(
                     preset.Compatibility,
                     targetDimensions)
@@ -495,7 +617,7 @@ public sealed class VideoProcessor
                 : (1080, 1920, 270, 480);
 
         string filter =
-            "[0:v]"
+            $"[0:v]{DeinterlaceFilter},"
             + (toneMapFilter is null ? string.Empty : toneMapFilter + ",")
             + "split=2[bg][fg];" +
             $"[bg]scale={backgroundWidth}:{backgroundHeight}:" +

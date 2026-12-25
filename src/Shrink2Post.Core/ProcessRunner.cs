@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace Shrink2Post.Core;
 
@@ -7,7 +8,8 @@ internal static class ProcessRunner
     public static async Task<string> RunAsync(
         string executable,
         IEnumerable<string> arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Encoding? outputEncoding = null)
     {
         using var process = new Process
         {
@@ -18,6 +20,7 @@ internal static class ProcessRunner
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = outputEncoding,
             },
         };
 

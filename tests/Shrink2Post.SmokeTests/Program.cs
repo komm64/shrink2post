@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Shrink2Post.Core;
 
 VideoPreset discord = GetPreset(VideoPreset.DiscordId, hasXPremium: false);
@@ -272,6 +274,77 @@ foreach (VideoPreset preset in new[] { GetPreset("square-blur", hasXPremium: fal
         $"{preset.Name} must convert background and foreground to limited range.");
 }
 
+// #18: scaling an interlaced picture would make its combing permanent.
+foreach (VideoPreset preset in VideoPreset.ForSettings(hasXPremium: false))
+{
+    string[] parts = VideoFilter(preset, hdrFilter).Split(
+        "bwdif=mode=send_frame:parity=auto:deint=interlaced,");
+    Require(
+        parts.Length == 2
+        && !parts[0].Contains("scale", StringComparison.Ordinal),
+        $"{preset.Name} must deinterlace once, before any scaling.");
+}
+
+// #18: no output may carry the source's location, title or chapters.
+List<string> outputArguments = VideoProcessor.OutputArguments("output.mp4");
+Require(
+    outputArguments[^1] == "output.mp4"
+    && HasOption(outputArguments, "-map_metadata", "-1")
+    && HasOption(outputArguments, "-map_chapters", "-1"),
+    "Every output must drop metadata and chapters.");
+List<string> copyArguments = VideoProcessor.CopyArguments("input.mp4", "output.mp4");
+Require(
+    HasOption(copyArguments, "-c", "copy")
+    && copyArguments.TakeLast(outputArguments.Count).SequenceEqual(outputArguments),
+    "A compatible video must be copied without re-encoding or metadata.");
+Require(
+    !copyArguments.Contains("-bsf:v"),
+    "A copy must keep the stream as it is, with captions and recovery points.");
+
+// #18: a copy keeps H.264 user data, so private data must be found before.
+List<string> userDataArguments = VideoProcessor.UserDataArguments("input.mp4");
+Require(
+    HasOption(
+        userDataArguments,
+        "-bsf:v",
+        "h264_mp4toannexb,filter_units=pass_types=0|6|16-18|22-31")
+    && userDataArguments.Contains("-xerror"),
+    "Every unit that can hold user data must be read, and damage must fail.");
+string timing = SeiMessage(1, "\u0012\u0034");
+string escapedTiming = SeiMessage(1, "\0\0\u0001")
+    .Replace("\0\0\u0001", "\0\0\u0003\u0001", StringComparison.Ordinal);
+string x264Settings = SeiMessage(
+    5,
+    Encoding.Latin1.GetString(Convert.FromHexString("dc45e9bde6d948b7962cd820d923eeef"))
+        + new string('x', 600));
+// Reads as harmless messages if the parser is a few bytes off.
+string privateData = SeiMessage(5, new string('\u0001', 19));
+foreach ((string name, string stream, bool expected) in new[]
+         {
+             ("no SEI", string.Empty, false),
+             ("timing", SeiUnit(timing) + "\0" + SeiUnit(timing), false),
+             ("x264 settings", SeiUnit(x264Settings), false),
+             ("private data", SeiUnit(privateData), true),
+             ("private data in a second message", SeiUnit(x264Settings, privateData), true),
+             ("private data in a later unit", SeiUnit(timing) + SeiUnit(privateData), true),
+             ("private data after an escaped byte", SeiUnit(escapedTiming, privateData), true),
+             ("x264 settings after an escaped byte", SeiUnit(escapedTiming, x264Settings), false),
+             ("a size beyond the end", SeiUnit("\u0001\u0009\u0012"), true),
+             ("captions", SeiUnit(SeiMessage(4, "\u00B5\0\u0031GA94\u0003")), false),
+             ("other data with the caption prefix", SeiUnit(SeiMessage(4, "\u00B5\0\u0031GA94\u007F")), true),
+             ("other registered data", SeiUnit(SeiMessage(4, "\u00B5\0\u0031DTG1")), true),
+             ("an unknown message type", SeiUnit(SeiMessage(200, "\u0001")), true),
+             ("a recovery point", SeiUnit(SeiMessage(6, "\u0001")), false),
+             ("a unit of type 30", "\0\0\u0001\u001Eprivate", true),
+             ("timing behind a 4-byte start code", "\0" + SeiUnit(timing), false),
+             ("private data behind a 4-byte start code", "\0" + SeiUnit(privateData), true),
+         })
+{
+    Require(
+        H264UserData.IsPresent(stream) == expected,
+        $"H.264 user data must be {(expected ? "found" : "ignored")}: {name}.");
+}
+
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(
     UpdatePolicy.ShouldCheck(
@@ -358,13 +431,29 @@ static VideoPreset GetPreset(
         .ForSettings(hasXPremium, useDiscord10MbFallback)
         .Single(preset => preset.Id == id);
 
-static string VideoFilter(VideoPreset preset)
+static string VideoFilter(VideoPreset preset, string? toneMapFilter = null)
 {
     var arguments = new List<string>();
-    VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, null);
+    VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, toneMapFilter);
     return arguments[arguments.FindIndex(
         argument => argument is "-vf" or "-filter_complex") + 1];
 }
+
+static bool HasOption(List<string> arguments, string option, string value)
+{
+    int index = arguments.IndexOf(option);
+    return index >= 0 && arguments[index + 1] == value;
+}
+
+// SEI as Latin-1 text: one character per byte.
+static string SeiMessage(int type, string payload) =>
+    (char)type
+    + new string('\u00FF', payload.Length / 255)
+    + (char)(payload.Length % 255)
+    + payload;
+
+static string SeiUnit(params string[] messages) =>
+    "\0\0\u0001\u0006" + string.Concat(messages) + "\u0080";
 
 static void Require(bool condition, string message)
 {
@@ -387,6 +476,9 @@ static void RequireThrows(Action action, string message)
 
     throw new InvalidOperationException(message);
 }
+
+static IEnumerable<string> HexParts(string text, int length = 16) =>
+    Regex.Matches(text, $"(?=([0-9a-f]{{{length}}}))").Select(match => match.Groups[1].Value);
 
 static void TestOutputCacheSafety()
 {
@@ -443,11 +535,109 @@ static void TestOutputCacheSafety()
         Directory.Delete(foreignDirectory);
         cache.Clear();
 
+        // #18: names must not link the videos pasted from one installation.
+        string markerPath = Path.Combine(cache.RootPath, OutputCache.MarkerFileName);
+        string cacheId = File.ReadAllText(markerPath).Split("id=")[1].Trim();
+        string first = cache.CreateOutputPath("clip.mp4", "discord");
+        string second = cache.CreateOutputPath("clip.mp4", "discord");
+        string firstName = Path.GetFileName(first);
+        Require(
+            cacheId.Length == 32
+            && !firstName.Contains(cacheId, StringComparison.Ordinal),
+            "A generated name must not contain the cache ID.");
+        Require(
+            HexParts(firstName).Any()
+            && !HexParts(firstName).Intersect(HexParts(Path.GetFileName(second))).Any(),
+            "Two outputs of one input must not share an ID.");
+
+        // Version 0.2.5 and earlier: at most 64 characters, then the cache ID.
+        string OldName(string baseName) =>
+            $"{baseName[..Math.Min(baseName.Length, 64)]}.discord.s2p-{cacheId}-0123abcd";
+        string longBase = new('x', 40);
+        foreach ((string input, string baseName) in new[]
+                 {
+                     (OldName("my.clip"), "my.clip"),
+                     (OldName("my.clip") + " (1)", "my.clip"),
+                     (OldName(OldName(longBase)), longBase),
+                     (Path.GetFileNameWithoutExtension(firstName), "clip"),
+                     (OldName(string.Empty), "video"),
+                 })
+        {
+            string name = Path.GetFileName(
+                cache.CreateOutputPath(input + ".mp4", "discord-10mb"));
+            Require(
+                name.StartsWith(baseName + ".discord-10mb.s2p-", StringComparison.Ordinal)
+                && !HexParts(name, 8).Intersect(HexParts(cacheId, 8)).Any(),
+                "The name of an earlier output must not pass on its ID.");
+        }
+
+        // The first name ends in half an emoji if it is cut at 64 characters.
+        string longName = new('a', 63);
+        string emoji = cache.CreateOutputPath(longName + "\U0001F600.mp4", "discord");
+        string unpaired = cache.CreateOutputPath("a\uD83Db\uDE00.mp4", "discord");
+        Require(
+            Path.GetFileName(emoji).StartsWith(
+                longName + ".discord.s2p-",
+                StringComparison.Ordinal)
+            && Path.GetFileName(unpaired).StartsWith(
+                "a_b_.discord.s2p-",
+                StringComparison.Ordinal),
+            "A generated name must not contain half of a surrogate pair.");
+        string wholeEmoji = cache.CreateOutputPath(
+            longName[1..] + "\U0001F600b.mp4",
+            "discord");
+        Require(
+            Path.GetFileName(wholeEmoji).StartsWith(
+                longName[1..] + "\U0001F600.discord.s2p-",
+                StringComparison.Ordinal),
+            "An emoji that fits must stay in the generated name.");
+
+        string[] ownFiles =
+        [
+            first,
+            second,
+            emoji,
+            unpaired,
+            wholeEmoji,
+            cache.CreateOutputPath("a.discord.s2p-1.mp4", "discord"),
+            cache.CreateOutputPath(firstName, "discord-10mb"),
+            Path.Combine(cache.RootPath, $"old.discord.s2p-{cacheId}-0123abcd.mp4"),
+        ];
+        foreach (string file in ownFiles)
+        {
+            Require(
+                !Path.GetFileName(file).EnumerateRunes().Contains(Rune.ReplacementChar),
+                "A generated name must be valid Unicode.");
+            File.WriteAllText(file, "generated");
+        }
+
+        char wrongDigit = firstName[^5] == '0' ? '1' : '0';
+        foreach (string foreignName in new[]
+                 {
+                     $"{firstName[..^5]}{wrongDigit}.mp4",
+                     $"other{firstName}",
+                     $"old.discord.s2p-{Guid.NewGuid():N}-0123abcd.mp4",
+                 })
+        {
+            string foreignVideo = Path.Combine(cache.RootPath, foreignName);
+            File.WriteAllText(foreignVideo, "foreign");
+            RequireThrows(
+                () => cache.Clear(),
+                "A video that this cache did not make must stop cache clearing.");
+            Require(
+                File.Exists(foreignVideo) && ownFiles.All(File.Exists),
+                "No file may be deleted when the cache contains a foreign video.");
+            File.Delete(foreignVideo);
+        }
+
+        Require(
+            cache.Clear().FileCount == ownFiles.Length && !ownFiles.Any(File.Exists),
+            "Cache clearing must delete its videos with new and old names.");
+
         string markerProtected = cache.CreateOutputPath(
             @"C:\input\marker-protected.mp4",
             "discord");
         File.WriteAllText(markerProtected, "generated");
-        string markerPath = Path.Combine(cache.RootPath, OutputCache.MarkerFileName);
         File.SetAttributes(markerPath, FileAttributes.Normal);
         File.WriteAllText(markerPath, "not owned");
         RequireThrows(

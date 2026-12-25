@@ -56,7 +56,8 @@ three-minute Shorts source before a coordinated Shrink2Post/Tutti release.
 - [ ] Convert a 60 fps VP9/Opus WebM with the X preset; verify H.264 High,
       60 fps, yuv420p, progressive video and AAC-LC stereo audio.
 - [ ] Convert the same WebM with Bluesky; verify the same profile at 30 fps.
-- [ ] Verify a compatible under-limit MP4 is reused without encoding.
+- [ ] Verify a compatible under-limit MP4 is copied without encoding, and that
+      the copy has no location or title.
 - [ ] Verify default Discord output is strictly below 20,000,000 bytes and
       fallback output is strictly below 10,000,000 bytes.
 - [ ] Verify Shorts rejects video over 180 seconds and produces 1080x1920.
