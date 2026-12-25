@@ -110,6 +110,7 @@ public sealed class VideoProcessor
                     outputPath,
                     preset,
                     encodingTargetBytes,
+                    targetBytes,
                     media.DurationSeconds,
                     encoder,
                     colorPlan,
@@ -165,7 +166,8 @@ public sealed class VideoProcessor
         string inputPath,
         string outputPath,
         VideoPreset preset,
-        long targetBytes,
+        long goalBytes,
+        long limitBytes,
         double durationSeconds,
         VideoEncoderPlan encoder,
         ColorPlan colorPlan,
@@ -173,8 +175,9 @@ public sealed class VideoProcessor
         CancellationToken cancellationToken)
     {
         int audioBitrateKbps = AudioBitrateKbpsFor(preset);
-        int videoBitrateKbps = CalculateVideoBitrate(
-            targetBytes,
+        int videoBitrateKbps = CalculateInitialVideoBitrate(
+            goalBytes,
+            limitBytes,
             durationSeconds,
             audioBitrateKbps);
 
@@ -191,19 +194,19 @@ public sealed class VideoProcessor
             cancellationToken);
 
         long resultBytes = new FileInfo(outputPath).Length;
-        if (resultBytes <= targetBytes)
+        if (resultBytes <= limitBytes)
         {
             return;
         }
 
         int retryBitrate = CalculateRetryVideoBitrate(
             videoBitrateKbps,
-            targetBytes,
+            limitBytes,
             resultBytes);
         if (retryBitrate < MinimumVideoBitrateKbps)
         {
             throw new InvalidOperationException(
-                $"This video cannot fit below {FormatMegabytes(targetBytes)} "
+                $"This video cannot fit below {FormatMegabytes(limitBytes)} "
                 + "at the minimum supported bitrate.");
         }
 
@@ -220,10 +223,10 @@ public sealed class VideoProcessor
             colorPlan,
             cancellationToken);
 
-        if (new FileInfo(outputPath).Length > targetBytes)
+        if (new FileInfo(outputPath).Length > limitBytes)
         {
             throw new InvalidOperationException(
-                $"FFmpeg could not bring this video below {FormatMegabytes(targetBytes)}. "
+                $"FFmpeg could not bring this video below {FormatMegabytes(limitBytes)}. "
                 + "Try a shorter source.");
         }
     }
@@ -271,10 +274,10 @@ public sealed class VideoProcessor
         double durationSeconds,
         int audioBitrateKbps)
     {
-        double totalBitrateKbps =
-            targetBytes * 8d * TargetUtilization / durationSeconds / 1000d;
-        int videoBitrateKbps = (int)Math.Floor(
-            totalBitrateKbps - audioBitrateKbps);
+        int videoBitrateKbps = AvailableVideoBitrate(
+            targetBytes,
+            durationSeconds,
+            audioBitrateKbps);
 
         if (videoBitrateKbps < MinimumVideoBitrateKbps)
         {
@@ -284,6 +287,28 @@ public sealed class VideoProcessor
         }
 
         return Math.Min(videoBitrateKbps, 20_000);
+    }
+
+    // The goal can be lower than the limit when the source is already small.
+    // Only the limit decides whether the video can fit at all.
+    internal static int CalculateInitialVideoBitrate(
+        long goalBytes,
+        long limitBytes,
+        double durationSeconds,
+        int audioBitrateKbps) =>
+        Math.Clamp(
+            AvailableVideoBitrate(goalBytes, durationSeconds, audioBitrateKbps),
+            MinimumVideoBitrateKbps,
+            CalculateVideoBitrate(limitBytes, durationSeconds, audioBitrateKbps));
+
+    private static int AvailableVideoBitrate(
+        long targetBytes,
+        double durationSeconds,
+        int audioBitrateKbps)
+    {
+        double totalBitrateKbps =
+            targetBytes * 8d * TargetUtilization / durationSeconds / 1000d;
+        return (int)Math.Floor(totalBitrateKbps - audioBitrateKbps);
     }
 
     internal static int CalculateRetryVideoBitrate(
@@ -397,11 +422,13 @@ public sealed class VideoProcessor
             : longSide;
 
         // iw/ih are already display-oriented here because FFmpeg applies
-        // rotation metadata before the filter graph.
+        // rotation metadata before the filter graph. Full-range sources would
+        // otherwise stay full range (yuvj420p), which is not post-safe.
         return
             $"scale=w='if(gte(iw,ih),min(iw,{longSide}),min(iw,{shortSide}))':"
             + $"h='if(gte(iw,ih),min(ih,{shortSide}),min(ih,{portraitLongSide}))':"
-            + "force_original_aspect_ratio=decrease:force_divisible_by=2";
+            + "force_original_aspect_ratio=decrease:force_divisible_by=2"
+            + ":out_range=tv";
     }
 
     internal static string HdrToSdrFilter(MediaInfo media)
@@ -431,7 +458,7 @@ public sealed class VideoProcessor
             + "format=yuv420p";
     }
 
-    private static void AddVideoMappingAndFilter(
+    internal static void AddVideoMappingAndFilter(
         List<string> arguments,
         VideoPreset preset,
         (int LongSide, int ShortSide)? targetDimensions,
@@ -456,7 +483,8 @@ public sealed class VideoProcessor
                     ? ",pad=w='max(iw,ceil(ih/2.39/2)*2)':"
                         + "h='max(ih,ceil(iw/2.39/2)*2)':"
                         + "x='(ow-iw)/2':y='(oh-ih)/2'"
-                    : string.Empty),
+                    : string.Empty)
+                + ",format=yuv420p",
             ]);
             return;
         }
@@ -471,12 +499,12 @@ public sealed class VideoProcessor
             + (toneMapFilter is null ? string.Empty : toneMapFilter + ",")
             + "split=2[bg][fg];" +
             $"[bg]scale={backgroundWidth}:{backgroundHeight}:" +
-            "force_original_aspect_ratio=increase," +
+            "force_original_aspect_ratio=increase:out_range=tv," +
             $"crop={backgroundWidth}:{backgroundHeight}," +
             "gblur=sigma=18," +
             $"scale={width}:{height}[blur];" +
             $"[fg]scale={width}:{height}:" +
-            "force_original_aspect_ratio=decrease:force_divisible_by=2," +
+            "force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv," +
             "setsar=1[front];" +
             "[blur][front]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]";
 
