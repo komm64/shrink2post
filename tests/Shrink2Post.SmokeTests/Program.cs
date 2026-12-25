@@ -450,8 +450,8 @@ static void RequireThrows(Action action, string message)
     throw new InvalidOperationException(message);
 }
 
-static IEnumerable<string> HexParts(string text) =>
-    Regex.Matches(text, "(?=([0-9a-f]{16}))").Select(match => match.Groups[1].Value);
+static IEnumerable<string> HexParts(string text, int length = 16) =>
+    Regex.Matches(text, $"(?=([0-9a-f]{{{length}}}))").Select(match => match.Groups[1].Value);
 
 static void TestOutputCacheSafety()
 {
@@ -522,6 +522,27 @@ static void TestOutputCacheSafety()
             HexParts(firstName).Any()
             && !HexParts(firstName).Intersect(HexParts(Path.GetFileName(second))).Any(),
             "Two outputs of one input must not share an ID.");
+
+        // Version 0.2.5 and earlier: at most 64 characters, then the cache ID.
+        string OldName(string baseName) =>
+            $"{baseName[..Math.Min(baseName.Length, 64)]}.discord.s2p-{cacheId}-0123abcd";
+        string longBase = new('x', 40);
+        foreach ((string input, string baseName) in new[]
+                 {
+                     (OldName("my.clip"), "my.clip"),
+                     (OldName("my.clip") + " (1)", "my.clip"),
+                     (OldName(OldName(longBase)), longBase),
+                     (Path.GetFileNameWithoutExtension(firstName), "clip"),
+                     (OldName(string.Empty), "video"),
+                 })
+        {
+            string name = Path.GetFileName(
+                cache.CreateOutputPath(input + ".mp4", "discord-10mb"));
+            Require(
+                name.StartsWith(baseName + ".discord-10mb.s2p-", StringComparison.Ordinal)
+                && !HexParts(name, 8).Intersect(HexParts(cacheId, 8)).Any(),
+                "The name of an earlier output must not pass on its ID.");
+        }
 
         // The first name ends in half an emoji if it is cut at 64 characters.
         string longName = new('a', 63);

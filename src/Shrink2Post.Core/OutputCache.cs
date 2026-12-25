@@ -404,6 +404,8 @@ public sealed partial class OutputCache
 
     private static string SanitizeBaseName(string baseName)
     {
+        // The input can be an earlier output with the cache ID in its name.
+        baseName = EarlierOutputPart().Replace(baseName, string.Empty);
         var invalidCharacters = Path.GetInvalidFileNameChars().ToHashSet();
         string safeName = new(
             baseName
@@ -455,6 +457,12 @@ public sealed partial class OutputCache
             + "|(?<cache>[0-9a-f]{32})-[0-9a-f]{8})\\.mp4$",
         RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedFileName();
+
+    // Also matches an ID that was cut or has " (1)" behind it.
+    [GeneratedRegex(
+        "\\.[a-z0-9]+(?:-[a-z0-9]+)*\\.s2p-[0-9a-f].*$",
+        RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex EarlierOutputPart();
 
     [GeneratedRegex(
         "^Shrink2Post output cache\\r\\n"
