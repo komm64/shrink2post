@@ -244,6 +244,34 @@ Require(
     && !MediaProbe.IsQuarterTurn(0),
     "Only 90/270 degree display rotation swaps width and height.");
 
+// #19: full-range sources (yuvj420p) must become limited range in every canvas.
+Require(
+    !VideoCompatibility.IsCompatible(
+        "video.mp4",
+        compatibleMp4 with { PixelFormat = "yuvj420p" },
+        CompatibilityProfile.PostSafeMp4),
+    "Full-range video must be converted.");
+Require(
+    discordScale.EndsWith(":out_range=tv", StringComparison.Ordinal),
+    "Scaling must convert full-range video to limited range.");
+foreach (VideoPreset preset in new[] { discord, x })
+{
+    string filter = VideoFilter(preset);
+    Require(
+        filter.Contains(":out_range=tv,", StringComparison.Ordinal)
+        && filter.EndsWith(",format=yuv420p", StringComparison.Ordinal),
+        $"{preset.Name} must output limited-range yuv420p.");
+}
+
+foreach (VideoPreset preset in new[] { GetPreset("square-blur", hasXPremium: false), shorts })
+{
+    string filter = VideoFilter(preset);
+    Require(
+        filter.Split(":out_range=tv,").Length == 3
+        && filter.EndsWith(",format=yuv420p[v]", StringComparison.Ordinal),
+        $"{preset.Name} must convert background and foreground to limited range.");
+}
+
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(
     UpdatePolicy.ShouldCheck(
@@ -275,6 +303,36 @@ Require(
         durationSeconds: 60,
         audioBitrateKbps: 96) == 1_157,
     "The first pass must target 94% of the size limit.");
+
+// #20: a goal lowered for a small source must not fail below the real limit.
+Require(
+    VideoProcessor.CalculateInitialVideoBitrate(
+        goalBytes: 10_000_000,
+        limitBytes: 10_000_000,
+        durationSeconds: 60,
+        audioBitrateKbps: 96) == 1_157,
+    "A source over the limit must still target 94% of the size limit.");
+Require(
+    VideoProcessor.CalculateInitialVideoBitrate(
+        goalBytes: 5_000_000,
+        limitBytes: 10_000_000,
+        durationSeconds: 60,
+        audioBitrateKbps: 96) == 530,
+    "A small source must use the lowered goal.");
+Require(
+    VideoProcessor.CalculateInitialVideoBitrate(
+        goalBytes: 100_000,
+        limitBytes: 10_000_000,
+        durationSeconds: 60,
+        audioBitrateKbps: 96) == 120,
+    "A goal below the minimum bitrate must use the minimum when the limit has room.");
+RequireThrows(
+    () => VideoProcessor.CalculateInitialVideoBitrate(
+        goalBytes: 100_000,
+        limitBytes: 1_000_000,
+        durationSeconds: 60,
+        audioBitrateKbps: 96),
+    "A limit without room for the minimum bitrate must still fail.");
 Require(
     VideoProcessor.CalculateRetryVideoBitrate(
         videoBitrateKbps: 1_157,
@@ -299,6 +357,14 @@ static VideoPreset GetPreset(
     VideoPreset
         .ForSettings(hasXPremium, useDiscord10MbFallback)
         .Single(preset => preset.Id == id);
+
+static string VideoFilter(VideoPreset preset)
+{
+    var arguments = new List<string>();
+    VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, null);
+    return arguments[arguments.FindIndex(
+        argument => argument is "-vf" or "-filter_complex") + 1];
+}
 
 static void Require(bool condition, string message)
 {
