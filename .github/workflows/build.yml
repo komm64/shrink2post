@@ -35,6 +35,12 @@ jobs:
         run: >
           sh ./tests/linux-package-test.sh
           "$PWD/artifacts/linux-${{ env.BUILD_VERSION }}/Shrink2Post-${{ env.BUILD_VERSION }}-linux-x64.tar.gz"
+      - name: Convert a video with the packaged app
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y ffmpeg xclip xvfb >/dev/null
+          xvfb-run -a sh ./tests/linux-convert-test.sh \
+            "artifacts/linux-$BUILD_VERSION/Shrink2Post-$BUILD_VERSION-linux-x64.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: Shrink2Post-linux-x64

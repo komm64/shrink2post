@@ -6,7 +6,7 @@ to download.
 - Windows: Setup includes .NET and no longer needs the Visual C++ runtime.
   Windows does not ask for administrator approval, and an interrupted .NET
   download can no longer make Setup fail every time
-- Windows: the installer grows from about 90 MB to about 134 MB
+- Windows: the installer grows from about 90 MB to about 138 MB
 - Windows: update downloads now time out after 10 minutes instead of 5
 - Windows and Linux use .NET 10, which gets fixes until November 2028. Support
   for .NET 9 ended in November 2026
