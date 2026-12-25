@@ -8,6 +8,10 @@ to download.
   download can no longer make Setup fail every time
 - Windows: the installer grows from about 90 MB to about 132 MB
 - Windows: update downloads now time out after 10 minutes instead of 5
+- Phone videos recorded in full colour range no longer fail with every preset.
+  This affected some iPhone and Android videos
+- Small videos that only need a format change no longer fail with "could not
+  bring this video below"
 - Windows and Linux use .NET 10, which gets fixes until November 2028. Support
   for .NET 9 ended in November 2026
 
