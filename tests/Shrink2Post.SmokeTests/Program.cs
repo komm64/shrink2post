@@ -284,6 +284,9 @@ Require(
     HasOption(copyArguments, "-c", "copy")
     && copyArguments.TakeLast(outputArguments.Count).SequenceEqual(outputArguments),
     "A compatible video must be copied without re-encoding or metadata.");
+Require(
+    HasOption(copyArguments, "-bsf:v", "filter_units=remove_types=6"),
+    "A copy must drop H.264 SEI, which can hold the location.");
 
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(

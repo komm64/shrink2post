@@ -47,9 +47,10 @@ media_info()
     ffprobe -v error -show_format -show_streams -show_chapters "$1"
 }
 
+# Hashes the decoded picture and sound: the packets differ without the SEI.
 stream_hashes()
 {
-    ffmpeg -v error -i "$1" -map 0:v -map 0:a -c copy -f streamhash -hash md5 -
+    ffmpeg -v error -i "$1" -map 0:v -map 0:a -f streamhash -hash md5 -
 }
 
 # usage: check_conversion <preset> <video>
@@ -131,8 +132,10 @@ make_clip testsrc=size=640x360:rate=30 "$work_root/small.mov" \
 check_conversion discord-10mb "$work_root/small.mov"
 
 # #18: the MP4 needs no conversion and the MOV does. Neither output may keep the
-# source's metadata.
+# source's metadata, nor the location that some cameras write into the H.264 SEI.
 location=+12.3456-065.4321/
+sei_location=LAT12.3456LON-65.4321
+sei_uuid=086f3693-b7b3-4f2c-9653-21492feee5b8
 printf '%s\n' ';FFMETADATA1' '[CHAPTER]' TIMEBASE=1/1000 START=0 END=1000 \
     'title=Secret chapter' >"$work_root/chapters.txt"
 for extension in mp4 mov; do
@@ -143,7 +146,8 @@ for extension in mp4 mov; do
     ffmpeg -v error -display_rotation 90 -i "$plain" \
         -i "$work_root/chapters.txt" -map 0 -map_chapters 1 -c copy \
         -metadata location="$location" -metadata title="Secret title" \
-        -metadata comment="Secret comment" "$tagged"
+        -metadata comment="Secret comment" \
+        -bsf:v "h264_metadata=sei_user_data=$sei_uuid+$sei_location" "$tagged"
     info=$(media_info "$tagged")
     for value in "$location" "Secret title" "Secret comment" "Secret chapter" \
         rotation=; do
@@ -152,6 +156,8 @@ for extension in mp4 mov; do
             *) fail "the tagged $extension source has no $value" ;;
         esac
     done
+    grep -aqF -e "$sei_location" "$tagged" ||
+        fail "the tagged $extension source has no location in its H.264 stream"
 
     check_conversion discord-10mb "$tagged"
     info=$(media_info "$output")
@@ -159,7 +165,7 @@ for extension in mp4 mov; do
         *"$location"* | *Secret* | *'[CHAPTER]'*)
             fail "$name: the output has metadata from the source" ;;
     esac
-    if grep -aqF -e "$location" "$output"; then
+    if grep -aqF -e "$location" -e "$sei_location" "$output"; then
         fail "$name: the output file contains the location"
     fi
 

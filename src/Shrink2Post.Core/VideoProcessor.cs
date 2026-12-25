@@ -102,8 +102,8 @@ public sealed class VideoProcessor
         }
     }
 
-    // Returns false when the copy misses the preset's limits and the video
-    // must be encoded instead.
+    // Returns false when the copy fails or misses the preset's limits and the
+    // video must be encoded instead.
     private async Task<bool> TryCopyStreamsAsync(
         FfmpegTools tools,
         string inputPath,
@@ -113,16 +113,23 @@ public sealed class VideoProcessor
     {
         StatusChanged?.Invoke(
             "Already within the size and format limits; removing metadata…");
-        await ProcessRunner.RunAsync(
-            tools.FfmpegPath,
-            CopyArguments(inputPath, outputPath),
-            cancellationToken);
-        return IsWithinSizeLimit(outputPath, preset)
-            && await IsOutputCompatibleAsync(
-                tools,
-                outputPath,
-                preset,
+        try
+        {
+            await ProcessRunner.RunAsync(
+                tools.FfmpegPath,
+                CopyArguments(inputPath, outputPath),
                 cancellationToken);
+            return IsWithinSizeLimit(outputPath, preset)
+                && await IsOutputCompatibleAsync(
+                    tools,
+                    outputPath,
+                    preset,
+                    cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private async Task<bool> IsOutputCompatibleAsync(
@@ -473,6 +480,8 @@ public sealed class VideoProcessor
         "-map", "0:v:0",
         "-map", "0:a:0?",
         "-c", "copy",
+        // Drop H.264 SEI (type 6): some cameras write the location there.
+        "-bsf:v", "filter_units=remove_types=6",
         .. OutputArguments(outputPath),
     ];
 
