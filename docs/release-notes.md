@@ -12,6 +12,7 @@ to download.
   This affected some iPhone and Android videos
 - Small videos that only need a format change no longer fail with "could not
   bring this video below"
+- Location, title, other tags and chapters are removed from every pasted video
 - Windows and Linux use .NET 10, which gets fixes until November 2028. Support
   for .NET 9 ended in November 2026
 

@@ -25,7 +25,8 @@ clipboard. Nothing is uploaded.
 - Local processing through FFmpeg
 - Automatic NVENC, Quick Sync, or AMF acceleration with an x264 fallback
 - A 10-minute input limit checked before encoding
-- Original-file clipboard copy only when both size and format are compatible
+- No re-encoding when both size and format are already compatible
+- Location, title, other tags, and chapters removed from every output video
 - Shared MP4/H.264/AAC compatibility checks across every preset
 - Tabbed Options/About window for Discord and X upload limits, supporter
   credits, donation links, and library notices

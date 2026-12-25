@@ -34,6 +34,24 @@ pixel_format()
         -of csv=p=0 "$1"
 }
 
+# Prints the coded size, and the rotation if there is one.
+geometry()
+{
+    ffprobe -v error -select_streams v:0 \
+        -show_entries stream=width,height:stream_side_data=rotation \
+        -of default=nw=1 "$1" | paste -sd, -
+}
+
+media_info()
+{
+    ffprobe -v error -show_format -show_streams -show_chapters "$1"
+}
+
+stream_hashes()
+{
+    ffmpeg -v error -i "$1" -map 0:v -map 0:a -c copy -f streamhash -hash md5 -
+}
+
 # usage: check_conversion <preset> <video>
 check_conversion()
 {
@@ -110,3 +128,49 @@ check_conversion discord-10mb "$work_root/full-range.mp4"
 make_clip testsrc=size=640x360:rate=30 "$work_root/small.mov" \
     -c:v libx264 -pix_fmt yuv420p -c:a aac
 check_conversion discord-10mb "$work_root/small.mov"
+
+# #18: the MP4 needs no conversion and the MOV does. Neither output may keep the
+# source's metadata.
+location=+12.3456-065.4321/
+printf '%s\n' ';FFMETADATA1' '[CHAPTER]' TIMEBASE=1/1000 START=0 END=1000 \
+    'title=Secret chapter' >"$work_root/chapters.txt"
+for extension in mp4 mov; do
+    plain="$work_root/plain.$extension"
+    tagged="$work_root/tagged.$extension"
+    make_clip testsrc2=size=640x360:rate=30 "$plain" \
+        -c:v libx264 -pix_fmt yuv420p -c:a aac
+    ffmpeg -v error -display_rotation 90 -i "$plain" \
+        -i "$work_root/chapters.txt" -map 0 -map_chapters 1 -c copy \
+        -metadata location="$location" -metadata title="Secret title" \
+        -metadata comment="Secret comment" "$tagged"
+    info=$(media_info "$tagged")
+    for value in "$location" "Secret title" "Secret comment" "Secret chapter" \
+        rotation=; do
+        case $info in
+            *"$value"*) ;;
+            *) fail "the tagged $extension source has no $value" ;;
+        esac
+    done
+
+    check_conversion discord-10mb "$tagged"
+    info=$(media_info "$output")
+    case $info in
+        *"$location"* | *Secret* | *'[CHAPTER]'*)
+            fail "$name: the output has metadata from the source" ;;
+    esac
+    if grep -aqF -e "$location" "$output"; then
+        fail "$name: the output file contains the location"
+    fi
+
+    if [ "$extension" = mp4 ]; then
+        [ "$output" != "$tagged" ] || fail "$name: the source file was copied"
+        [ "$(stream_hashes "$output")" = "$(stream_hashes "$tagged")" ] ||
+            fail "$name: the picture or sound changed"
+        expected=$(geometry "$tagged")
+    else
+        expected=width=360,height=640
+    fi
+    actual=$(geometry "$output")
+    [ "$actual" = "$expected" ] || fail "$name: $actual instead of $expected"
+    printf '%s\n' "PASS $name: no source metadata, and the picture is upright"
+done
