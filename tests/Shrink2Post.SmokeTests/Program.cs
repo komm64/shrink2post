@@ -272,6 +272,19 @@ foreach (VideoPreset preset in new[] { GetPreset("square-blur", hasXPremium: fal
         $"{preset.Name} must convert background and foreground to limited range.");
 }
 
+// #18: no output may carry the source's location, title or chapters.
+List<string> outputArguments = VideoProcessor.OutputArguments("output.mp4");
+Require(
+    outputArguments[^1] == "output.mp4"
+    && HasOption(outputArguments, "-map_metadata", "-1")
+    && HasOption(outputArguments, "-map_chapters", "-1"),
+    "Every output must drop metadata and chapters.");
+List<string> copyArguments = VideoProcessor.CopyArguments("input.mp4", "output.mp4");
+Require(
+    HasOption(copyArguments, "-c", "copy")
+    && copyArguments.TakeLast(outputArguments.Count).SequenceEqual(outputArguments),
+    "A compatible video must be copied without re-encoding or metadata.");
+
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(
     UpdatePolicy.ShouldCheck(
@@ -364,6 +377,12 @@ static string VideoFilter(VideoPreset preset)
     VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, null);
     return arguments[arguments.FindIndex(
         argument => argument is "-vf" or "-filter_complex") + 1];
+}
+
+static bool HasOption(List<string> arguments, string option, string value)
+{
+    int index = arguments.IndexOf(option);
+    return index >= 0 && arguments[index + 1] == value;
 }
 
 static void Require(bool condition, string message)

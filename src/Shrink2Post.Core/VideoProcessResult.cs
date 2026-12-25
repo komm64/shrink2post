@@ -2,9 +2,9 @@ namespace Shrink2Post.Core;
 
 public sealed class VideoProcessResult : IDisposable
 {
-    private readonly IDisposable? _cacheLease;
+    private readonly IDisposable _cacheLease;
 
-    public VideoProcessResult(string path, IDisposable? cacheLease = null)
+    public VideoProcessResult(string path, IDisposable cacheLease)
     {
         Path = path;
         _cacheLease = cacheLease;
@@ -12,5 +12,5 @@ public sealed class VideoProcessResult : IDisposable
 
     public string Path { get; }
 
-    public void Dispose() => _cacheLease?.Dispose();
+    public void Dispose() => _cacheLease.Dispose();
 }
