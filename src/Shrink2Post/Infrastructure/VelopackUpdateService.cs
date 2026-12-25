@@ -13,7 +13,8 @@ internal sealed class VelopackUpdateService : IAppUpdateService
         @"Local\komm64.Shrink2Post.UpdateCheck";
     // A post action may keep a hidden Shrink2Post process alive while the
     // update downloads; never let a stalled connection keep it alive forever.
-    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
+    // Ten minutes lets a full package with .NET inside finish at 2 Mbit/s.
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(10);
     private readonly object _stateLock = new();
     private Task<AppUpdateCheckResult>? _activeCheck;
     private UpdateManager? _manager;

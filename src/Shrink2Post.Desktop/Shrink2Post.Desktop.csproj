@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Shrink2Post</AssemblyName>
     <RootNamespace>Shrink2Post.Desktop</RootNamespace>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <Product>Shrink2Post</Product>
     <Company>komm64</Company>
     <Authors>komm64</Authors>

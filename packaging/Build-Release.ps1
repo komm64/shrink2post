@@ -162,12 +162,6 @@ Invoke-Native (
 )
 
 Invoke-Native 'dotnet' @(
-    'restore',
-    (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj'),
-    '--runtime',
-    'win-x64'
-)
-Invoke-Native 'dotnet' @(
     'publish',
     (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj'),
     '--configuration',
@@ -175,8 +169,7 @@ Invoke-Native 'dotnet' @(
     '--runtime',
     'win-x64',
     '--self-contained',
-    'false',
-    '--no-restore',
+    'true',
     '--output',
     $publishRoot,
     "-p:Version=$Version"
@@ -268,6 +261,17 @@ if ($IncludeFfmpegSource) {
     )
 }
 
+# Velopack 1.2.0 cannot apply a delta update to a file larger than 128 MiB.
+$oversized = @(
+    Get-ChildItem -LiteralPath $publishRoot -Recurse -File |
+        Where-Object Length -gt 128MB
+)
+if ($oversized.Count -gt 0) {
+    throw "Too large for delta updates: $(
+        ($oversized | ForEach-Object { "$($_.Name) ($($_.Length) bytes)" }) -join ', '
+    )"
+}
+
 if (-not $SkipVelopack) {
     Invoke-Native 'dotnet' @('tool', 'restore')
     Invoke-Native 'dotnet' @(
@@ -290,8 +294,6 @@ if (-not $SkipVelopack) {
         'komm64',
         '--runtime',
         'win-x64',
-        '--framework',
-        'net9-x64-desktop,vcredist143-x64',
         '--icon',
         (Join-Path $repoRoot 'assets\Shrink2Post.ico'),
         '--releaseNotes',

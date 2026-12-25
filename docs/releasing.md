@@ -12,7 +12,8 @@ publishes a release automatically.
 4. Run the `release candidate` workflow with an `x.y.z` version. It builds the
    Windows installer plus Linux x64 and ARM64 archives.
 5. Download its candidate artifact and install the exact
-   `Shrink2Post-win-Setup.exe`.
+   `Shrink2Post-win-Setup.exe` on a PC without .NET. Windows must not ask for
+   administrator approval.
 6. Test the Windows 11 and classic Explorer submenus, clipboard output, an
    update from the previous stable version, and uninstall.
 7. Extract each Linux archive, run `./Shrink2Post --diagnostics`, and run the
@@ -23,6 +24,16 @@ publishes a release automatically.
 
 The workflow downloads the latest stable Velopack package before packing, so
 later releases include a delta package. The first release has no delta.
+
+## .NET updates
+
+Windows and Linux packages contain their own .NET runtime, so a .NET security
+fix reaches users only through a new Shrink2Post release. .NET is patched on the
+second Tuesday of the month: read the
+[.NET 10 release notes](https://github.com/dotnet/core/tree/main/release-notes/10.0)
+and publish a new version when a fix affects Shrink2Post. CI builds with the
+newest 10.0 SDK, and the build log shows the bundled version after
+`Bundled .NET runtime:`. .NET 10 is supported until November 14, 2028.
 
 ## Signing gate
 

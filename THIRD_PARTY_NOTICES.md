@@ -38,9 +38,9 @@ Avalonia provides the Linux desktop user interface.
 
 ## .NET
 
-Shrink2Post uses .NET 9. Windows packages use the Windows Desktop Runtime and
-Windows Forms; the installer can obtain that runtime when it is not already
-installed. Linux archives contain the self-contained .NET runtime.
+Shrink2Post uses .NET 10. Windows packages and Linux archives contain the .NET
+runtime; Windows packages also contain Windows Forms. The .NET license and its
+third-party notices are installed under `licenses/dotnet`.
 
 - Runtime: https://github.com/dotnet/runtime
 - Windows Forms: https://github.com/dotnet/winforms

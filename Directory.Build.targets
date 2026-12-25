@@ -1,0 +1,19 @@
+<Project>
+  <!-- Self-contained builds redistribute .NET, so its license travels with them. -->
+  <Target Name="CopyDotnetNotices"
+          AfterTargets="Publish"
+          Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_DotnetRuntimePack Include="@(ResolvedRuntimePack)"
+                          Condition="'%(FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <_DotnetNotice Include="@(_DotnetRuntimePack->'%(PackageDirectory)/LICENSE.TXT')" />
+      <_DotnetNotice Include="@(_DotnetRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+    </ItemGroup>
+    <Error Condition="'@(_DotnetNotice)' == ''"
+           Text="The bundled .NET runtime pack was not found." />
+    <Copy SourceFiles="@(_DotnetNotice)"
+          DestinationFolder="$(PublishDir)licenses/dotnet" />
+    <Message Importance="high"
+             Text="Bundled .NET runtime: @(_DotnetRuntimePack->'%(NuGetPackageVersion)')" />
+  </Target>
+</Project>
