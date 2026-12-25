@@ -1,5 +1,6 @@
 # Installs Setup.exe for the current user, converts one video and uninstalls it.
 # Refuses to run where Shrink2Post is already installed or has cached videos.
+# The conversion replaces the clipboard content of the signed-in user.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
