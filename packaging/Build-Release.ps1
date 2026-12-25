@@ -261,6 +261,17 @@ if ($IncludeFfmpegSource) {
     )
 }
 
+# Velopack 1.2.0 cannot apply a delta update to a file larger than 128 MiB.
+$oversized = @(
+    Get-ChildItem -LiteralPath $publishRoot -Recurse -File |
+        Where-Object Length -gt 128MB
+)
+if ($oversized.Count -gt 0) {
+    throw "Too large for delta updates: $(
+        ($oversized | ForEach-Object { "$($_.Name) ($($_.Length) bytes)" }) -join ', '
+    )"
+}
+
 if (-not $SkipVelopack) {
     Invoke-Native 'dotnet' @('tool', 'restore')
     Invoke-Native 'dotnet' @(
