@@ -291,6 +291,14 @@ Require(
     "A copy must keep the stream as it is, with captions and recovery points.");
 
 // #18: a copy keeps H.264 user data, so private data must be found before.
+List<string> userDataArguments = VideoProcessor.UserDataArguments("input.mp4");
+Require(
+    HasOption(
+        userDataArguments,
+        "-bsf:v",
+        "h264_mp4toannexb,filter_units=pass_types=0|6|24-31")
+    && userDataArguments.Contains("-xerror"),
+    "Every unit that can hold user data must be read, and damage must fail.");
 string timing = SeiMessage(1, "\u0012\u0034");
 string escapedTiming = SeiMessage(1, "\0\0\u0001")
     .Replace("\0\0\u0001", "\0\0\u0003\u0001", StringComparison.Ordinal);
@@ -311,6 +319,13 @@ foreach ((string name, string stream, bool expected) in new[]
              ("private data after an escaped byte", SeiUnit(escapedTiming, privateData), true),
              ("x264 settings after an escaped byte", SeiUnit(escapedTiming, x264Settings), false),
              ("a size beyond the end", SeiUnit("\u0001\u0009\u0012"), true),
+             ("captions", SeiUnit(SeiMessage(4, "\u00B5\0\u0031GA94\u0003")), false),
+             ("other registered data", SeiUnit(SeiMessage(4, "\u00B5\0\u0031DTG1")), true),
+             ("an unknown message type", SeiUnit(SeiMessage(200, "\u0001")), true),
+             ("a recovery point", SeiUnit(SeiMessage(6, "\u0001")), false),
+             ("a unit of type 30", "\0\0\u0001\u001Eprivate", true),
+             ("timing behind a 4-byte start code", "\0" + SeiUnit(timing), false),
+             ("private data behind a 4-byte start code", "\0" + SeiUnit(privateData), true),
          })
 {
     Require(

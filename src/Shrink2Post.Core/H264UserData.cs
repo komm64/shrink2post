@@ -5,21 +5,25 @@ namespace Shrink2Post.Core;
 internal static class H264UserData
 {
     private const int SeiUnitType = 6;
-    private const int UnregisteredUserData = 5;
     private const char TrailingBits = '\u0080';
+
+    // Closed captions (ATSC A/53) are the only registered data that is kept.
+    private const string CaptionHeader = "\u00B5\u0000\u0031GA94";
 
     // x264 writes only its version and settings.
     private static readonly string X264Uuid = Encoding.Latin1.GetString(
         Convert.FromHexString("dc45e9bde6d948b7962cd820d923eeef"));
 
-    // Takes an Annex B stream as Latin-1 text: one character per byte.
+    // Takes an Annex B stream as Latin-1 text: one character per byte. It holds
+    // only SEI and units with application data, so every other type counts.
     public static bool IsPresent(string annexB) =>
         annexB
             .Split("\0\0\u0001")
+            // A 4-byte start code leaves a zero that would read as type 0.
+            .Select(unit => unit.TrimEnd('\0'))
             .Any(unit =>
                 unit.Length > 0
-                && (unit[0] & 31) == SeiUnitType
-                && HoldsUserData(unit));
+                && ((unit[0] & 31) != SeiUnitType || HoldsUserData(unit)));
 
     // A unit that cannot be parsed counts as user data, to be safe.
     private static bool HoldsUserData(string unit)
@@ -44,10 +48,7 @@ internal static class H264UserData
                 return true;
             }
 
-            if (type == UnregisteredUserData
-                && !bytes.AsSpan(position, (int)size).StartsWith(
-                    X264Uuid,
-                    StringComparison.Ordinal))
+            if (!IsHarmless(type, bytes.AsSpan(position, (int)size)))
             {
                 return true;
             }
@@ -57,6 +58,22 @@ internal static class H264UserData
 
         return false;
     }
+
+    // Lists what is known to be harmless, so an unknown type counts as user data.
+    private static bool IsHarmless(long type, ReadOnlySpan<char> payload) =>
+        type switch
+        {
+            // Buffering period, picture timing, pan-scan, recovery point,
+            // reference marking
+            0 or 1 or 2 or 6 or 7 => true,
+            // Frame packing, display orientation, mastering display, content
+            // light level, transfer characteristics
+            45 or 47 or 137 or 144 or 147 => true,
+            // Registered and unregistered user data
+            4 => payload.StartsWith(CaptionHeader, StringComparison.Ordinal),
+            5 => payload.StartsWith(X264Uuid, StringComparison.Ordinal),
+            _ => false,
+        };
 
     // Adds up the FF bytes and the byte after them.
     private static long ReadNumber(string bytes, ref int position)
