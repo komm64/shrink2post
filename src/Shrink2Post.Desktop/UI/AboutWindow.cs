@@ -95,7 +95,7 @@ internal sealed class AboutWindow : Window
         });
         content.Children.Add(new TextBlock
         {
-            Text = "Built with .NET 9, Avalonia, FFmpeg, and libx264.\n"
+            Text = "Built with .NET 10, Avalonia, FFmpeg, and libx264.\n"
                 + "Copyright © 2026 komm64",
             Foreground = Brushes.Gray,
             TextWrapping = TextWrapping.Wrap,

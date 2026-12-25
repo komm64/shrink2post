@@ -452,7 +452,7 @@ internal sealed class AboutForm : Form
                 https://www.videolan.org/developers/x264.html
                 Licensed under GPL version 2 or later.
 
-                .NET 9 and Windows Forms
+                .NET 10 and Windows Forms
                 Application runtime and user interface.
                 https://github.com/dotnet/runtime
                 https://github.com/dotnet/winforms

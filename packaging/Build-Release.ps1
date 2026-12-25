@@ -162,12 +162,6 @@ Invoke-Native (
 )
 
 Invoke-Native 'dotnet' @(
-    'restore',
-    (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj'),
-    '--runtime',
-    'win-x64'
-)
-Invoke-Native 'dotnet' @(
     'publish',
     (Join-Path $repoRoot 'src\Shrink2Post\Shrink2Post.csproj'),
     '--configuration',
@@ -175,8 +169,7 @@ Invoke-Native 'dotnet' @(
     '--runtime',
     'win-x64',
     '--self-contained',
-    'false',
-    '--no-restore',
+    'true',
     '--output',
     $publishRoot,
     "-p:Version=$Version"
@@ -290,8 +283,6 @@ if (-not $SkipVelopack) {
         'komm64',
         '--runtime',
         'win-x64',
-        '--framework',
-        'net9-x64-desktop,vcredist143-x64',
         '--icon',
         (Join-Path $repoRoot 'assets\Shrink2Post.ico'),
         '--releaseNotes',

@@ -38,9 +38,10 @@ Shrink2Post can make these user-controlled network requests:
   interval. Linux builds do not currently perform automatic update checks.
 - **Links:** The Options/About window opens GitHub, GitHub Sponsors, Ko-fi, or a
   library website only after the user clicks the corresponding link.
-- **Installation prerequisites:** The installer may ask Microsoft services to
-  download the .NET Desktop Runtime or Microsoft Visual C++ Runtime when a
-  required runtime is not already installed.
+- **Installation prerequisites:** Setup for version 0.2.5 and earlier may ask
+  Microsoft services to download the .NET Desktop Runtime or Microsoft Visual
+  C++ Runtime when it is not already installed. Later versions include what they
+  need and make no such request.
 
 As with any network connection, the destination service receives ordinary
 connection data such as the user's IP address and request headers. Their

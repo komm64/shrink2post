@@ -4,11 +4,12 @@ on:
   push:
   pull_request:
 
+env:
+  BUILD_VERSION: 0.2.6
+
 jobs:
   portable-core:
     runs-on: ubuntu-latest
-    env:
-      BUILD_VERSION: 0.2.5
     permissions:
       contents: read
 
@@ -16,7 +17,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
       - name: Build portable contracts
         run: dotnet build ./src/Shrink2Post.Application/Shrink2Post.Application.csproj --configuration Release
       - name: Run portable core smoke tests
@@ -40,6 +41,50 @@ jobs:
           path: artifacts/linux-${{ env.BUILD_VERSION }}/Shrink2Post-${{ env.BUILD_VERSION }}-linux-x64.tar.gz
           if-no-files-found: error
 
+  installer:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Windows installer
+        shell: pwsh
+        run: .\packaging\Build-Release.ps1 -Version $env:BUILD_VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Shrink2Post-win-installer
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            artifacts/release-${{ env.BUILD_VERSION }}/releases/Shrink2Post-win-Setup.exe
+            artifacts/release-${{ env.BUILD_VERSION }}/releases/Shrink2Post-${{ env.BUILD_VERSION }}-full.nupkg
+
+  installer-test:
+    needs: installer
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: Shrink2Post-win-installer
+          path: installer
+      - name: Hide the .NET installed on the runner
+        shell: pwsh
+        run: Rename-Item (Join-Path $env:ProgramFiles 'dotnet') 'dotnet-hidden'
+      - name: Install, convert and uninstall
+        shell: pwsh
+        run: >
+          .\tests\windows-installer-test.ps1
+          -SetupPath .\installer\Shrink2Post-win-Setup.exe
+          -Version $env:BUILD_VERSION
+
   build:
     runs-on: windows-latest
     permissions:
@@ -49,7 +94,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
       - run: dotnet build .\src\Shrink2Post\Shrink2Post.csproj --configuration Release
       - name: Run app smoke tests
         run: >

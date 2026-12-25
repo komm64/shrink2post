@@ -61,7 +61,8 @@ three-minute Shorts source before a coordinated Shrink2Post/Tutti release.
       fallback output is strictly below 10,000,000 bytes.
 - [ ] Verify Shorts rejects video over 180 seconds and produces 1080x1920.
 - [ ] Run the Tutti clipboard-paste preview flow above.
-- [ ] Install the exact CI artifact intended for release and re-check the
+- [ ] Install the exact CI artifact intended for release on a PC without .NET,
+      confirm that Windows asks for no administrator approval, and re-check the
       primary and classic Explorer submenus.
 - [ ] Upgrade an installed previous release with the candidate delta; verify
       the Explorer package and classic menu are restored.

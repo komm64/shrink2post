@@ -43,10 +43,8 @@ clipboard. Nothing is uploaded.
 Run `Shrink2Post-win-Setup.exe`. It installs Shrink2Post for the current user
 and adds the Shrink2Post submenu to File Explorer.
 
-Shrink2Post itself does not need administrator access. It does need the .NET 9
-Desktop Runtime and the Visual C++ 2015-2022 Redistributable (x64). If either is
-missing, Setup offers to download it from Microsoft and install it for the whole
-PC, and Windows asks for administrator approval for that step.
+Setup contains everything Shrink2Post needs, including .NET and FFmpeg. It
+downloads nothing else and does not need administrator access.
 
 #### Windows 11 menu
 
@@ -98,7 +96,7 @@ Linux uses the cross-platform Avalonia desktop host. Create self-contained x64
 and ARM64 archives with:
 
 ```powershell
-.\packaging\Build-LinuxRelease.ps1 -Version 0.2.5
+.\packaging\Build-LinuxRelease.ps1 -Version 0.2.6
 ```
 
 Artifacts are written below `artifacts/linux-<version>`. The archive's
@@ -142,7 +140,7 @@ by the policy.
 ## Development requirements
 
 - Windows 10 or later
-- [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - `ffmpeg.exe` and `ffprobe.exe`
 
 FFmpeg is not committed to this repository. During development, binaries placed in
@@ -164,10 +162,10 @@ dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 
 ## Architecture
 
-- `src/Shrink2Post.Core` targets plain `net9.0` and contains video probing,
+- `src/Shrink2Post.Core` targets plain `net10.0` and contains video probing,
   compatibility checks, encoding plans, FFmpeg processing, and output-cache
   safety. It has no desktop-framework or OS-specific package dependency.
-- `src/Shrink2Post.Application` targets plain `net9.0` and defines the settings,
+- `src/Shrink2Post.Application` targets plain `net10.0` and defines the settings,
   file-clipboard, shell-integration, and update-service contracts used by a UI
   host.
 - `src/Shrink2Post` is the Windows host. It contains WinForms plus the Windows
@@ -175,7 +173,7 @@ dotnet run --project .\src\Shrink2Post\Shrink2Post.csproj
 - `src/Shrink2Post.Desktop` is the Avalonia host used by Linux and designed to
   remain reusable for a future macOS build.
 
-Core smoke tests also target plain `net9.0` and run on both Windows and Linux:
+Core smoke tests also target plain `net10.0` and run on both Windows and Linux:
 
 ```powershell
 dotnet run --project .\tests\Shrink2Post.SmokeTests\Shrink2Post.SmokeTests.csproj

@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 project(Shrink2PostShell LANGUAGES CXX)
 
-set(SHRINK2POST_VERSION "0.2.5" CACHE STRING "Shrink2Post release version")
+# Explorer loads this DLL, so it must not need the Visual C++ Redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+set(SHRINK2POST_VERSION "0.2.6" CACHE STRING "Shrink2Post release version")
 if(NOT SHRINK2POST_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
     message(FATAL_ERROR "SHRINK2POST_VERSION must use x.y.z syntax")
 endif()
