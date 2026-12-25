@@ -274,6 +274,17 @@ foreach (VideoPreset preset in new[] { GetPreset("square-blur", hasXPremium: fal
         $"{preset.Name} must convert background and foreground to limited range.");
 }
 
+// #18: scaling an interlaced picture would make its combing permanent.
+foreach (VideoPreset preset in VideoPreset.ForSettings(hasXPremium: false))
+{
+    string[] parts = VideoFilter(preset, hdrFilter).Split(
+        "bwdif=mode=send_frame:parity=auto:deint=interlaced,");
+    Require(
+        parts.Length == 2
+        && !parts[0].Contains("scale", StringComparison.Ordinal),
+        $"{preset.Name} must deinterlace once, before any scaling.");
+}
+
 // #18: no output may carry the source's location, title or chapters.
 List<string> outputArguments = VideoProcessor.OutputArguments("output.mp4");
 Require(
@@ -419,10 +430,10 @@ static VideoPreset GetPreset(
         .ForSettings(hasXPremium, useDiscord10MbFallback)
         .Single(preset => preset.Id == id);
 
-static string VideoFilter(VideoPreset preset)
+static string VideoFilter(VideoPreset preset, string? toneMapFilter = null)
 {
     var arguments = new List<string>();
-    VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, null);
+    VideoProcessor.AddVideoMappingAndFilter(arguments, preset, null, toneMapFilter);
     return arguments[arguments.FindIndex(
         argument => argument is "-vf" or "-filter_complex") + 1];
 }

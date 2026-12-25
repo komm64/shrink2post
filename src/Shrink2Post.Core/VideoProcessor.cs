@@ -20,6 +20,11 @@ public sealed class VideoProcessor
         "-map_chapters", "-1",
     ];
 
+    // Must run before scaling, which would mix the two fields of an interlaced
+    // frame for good. Progressive frames pass through unchanged.
+    private const string DeinterlaceFilter =
+        "bwdif=mode=send_frame:parity=auto:deint=interlaced";
+
     private readonly IFfmpegLocator _ffmpegLocator;
     private readonly OutputCache _outputCache;
     private VideoEncoderPlan? _encoder;
@@ -588,9 +593,8 @@ public sealed class VideoProcessor
             [
                 "-map", "0:v:0",
                 "-vf",
-                (preset.Compatibility is CompatibilityProfile.X
-                    ? "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
-                    : string.Empty)
+                DeinterlaceFilter
+                + ","
                 + OriginalCanvasScaleFilter(
                     preset.Compatibility,
                     targetDimensions)
@@ -613,7 +617,7 @@ public sealed class VideoProcessor
                 : (1080, 1920, 270, 480);
 
         string filter =
-            "[0:v]"
+            $"[0:v]{DeinterlaceFilter},"
             + (toneMapFilter is null ? string.Empty : toneMapFilter + ",")
             + "split=2[bg][fg];" +
             $"[bg]scale={backgroundWidth}:{backgroundHeight}:" +
