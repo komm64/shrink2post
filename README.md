@@ -83,12 +83,12 @@ Options after changing desktop environments.
 macOS is not released yet; the portable core and desktop architecture are
 prepared for a future port.
 
-Shrink2Post has no tray process, service, scheduled task, or startup entry. On a
-minimal Linux session without a clipboard manager, a completed quick action
-stays hidden only while it owns the copied file selection and exits when the
-clipboard is replaced or the session ends. If automatic updates are enabled,
-selecting a Windows post action may start one asynchronous GitHub Release check.
-A downloaded update is applied after Shrink2Post exits.
+Shrink2Post has no tray process, service, scheduled task, or startup entry. On
+Linux, a completed quick action hides its window and keeps the copied file
+available for pasting. The hidden process exits when something else is copied or
+the session ends. If automatic updates are enabled, selecting a Windows post
+action may start one asynchronous GitHub Release check. A downloaded update is
+applied after Shrink2Post exits.
 
 ### Building Linux archives
 

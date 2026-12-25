@@ -125,15 +125,9 @@ internal sealed class QuickProcessWindow : Window
             _status.Text =
                 $"Copied to clipboard ({result.OutputBytes / 1_000_000d:0.0} MB)";
 
-            if (_fileClipboard.CanPersistAfterExit)
-            {
-                await Task.Delay(1_200, _cancellation.Token);
-                _completed = true;
-                Close();
-                return;
-            }
-
             await Task.Delay(600, _cancellation.Token);
+            // This process serves the copied file on Linux. An owner of the
+            // CLIPBOARD_MANAGER selection does not prove that it was stored.
             Hide();
             await _fileClipboard.WaitForOwnershipLostAsync(
                 _cancellation.Token);
