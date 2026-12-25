@@ -41,6 +41,11 @@ jobs:
           sudo apt-get install -qq -y ffmpeg xclip xvfb >/dev/null
           xvfb-run -a sh ./tests/linux-convert-test.sh \
             "artifacts/linux-$BUILD_VERSION/Shrink2Post-$BUILD_VERSION-linux-x64.tar.gz"
+      - name: Paste the copied file on sway
+        run: |
+          sudo apt-get install -qq -y sway xwayland wl-clipboard >/dev/null
+          sh ./tests/linux-wayland-clipboard-test.sh \
+            "artifacts/linux-$BUILD_VERSION/Shrink2Post-$BUILD_VERSION-linux-x64.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: Shrink2Post-linux-x64
