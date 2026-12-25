@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -63,9 +64,10 @@ public sealed partial class OutputCache
         while (true)
         {
             string fileId = Guid.NewGuid().ToString("N")[..8];
-            string fileName =
-                $"{baseName}.{suffix}.s2p-{cacheId}-{fileId}.mp4";
-            string candidate = Path.Combine(_rootPath, fileName);
+            string name = $"{baseName}.{suffix}.s2p-{fileId}";
+            string candidate = Path.Combine(
+                _rootPath,
+                $"{name}-{CreateTag(name, cacheId)}.mp4");
             if (!File.Exists(candidate) && !Directory.Exists(candidate))
             {
                 return candidate;
@@ -370,14 +372,32 @@ public sealed partial class OutputCache
     {
         string fullPath = Path.GetFullPath(path);
         string? parent = Path.GetDirectoryName(fullPath);
-        return parent is not null
-            && parent.Equals(_rootPath, PathComparison)
-            && GeneratedFileName().Match(Path.GetFileName(fullPath))
-                is { Success: true } match
-            && match.Groups["cache"].Value.Equals(
+        string fileName = Path.GetFileName(fullPath);
+        Match match = GeneratedFileName().Match(fileName);
+        if (parent is null
+            || !parent.Equals(_rootPath, PathComparison)
+            || !match.Success)
+        {
+            return false;
+        }
+
+        Group tag = match.Groups["tag"];
+        return tag.Success
+            ? tag.Value.Equals(
+                CreateTag(fileName[..(tag.Index - 1)], cacheId),
+                StringComparison.Ordinal)
+            : match.Groups["cache"].Value.Equals(
                 cacheId,
                 StringComparison.Ordinal);
     }
+
+    // Proves that this cache made the file without showing the cache ID, which
+    // would link all videos pasted from one installation.
+    private static string CreateTag(string name, string cacheId) =>
+        Convert.ToHexStringLower(
+            HMACSHA256.HashData(
+                Encoding.UTF8.GetBytes(cacheId),
+                Encoding.UTF8.GetBytes(name)))[..16];
 
     private static bool HasReparsePoint(string path) =>
         (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
@@ -387,8 +407,11 @@ public sealed partial class OutputCache
         var invalidCharacters = Path.GetInvalidFileNameChars().ToHashSet();
         string safeName = new(
             baseName
-                .Select(character =>
-                    invalidCharacters.Contains(character) ? '_' : character)
+                .Select((character, index) =>
+                    invalidCharacters.Contains(character)
+                    || IsUnpairedSurrogate(baseName, index)
+                        ? '_'
+                        : character)
                 .ToArray());
         safeName = safeName.Trim(' ', '.');
         if (string.IsNullOrWhiteSpace(safeName))
@@ -396,8 +419,19 @@ public sealed partial class OutputCache
             safeName = "video";
         }
 
-        return safeName.Length <= 64 ? safeName : safeName[..64];
+        if (safeName.Length <= 64)
+        {
+            return safeName;
+        }
+
+        // Do not keep half of a surrogate pair, such as an emoji.
+        return safeName[..(char.IsHighSurrogate(safeName[63]) ? 63 : 64)];
     }
+
+    private static bool IsUnpairedSurrogate(string text, int index) =>
+        char.IsSurrogate(text[index])
+        && !char.IsSurrogatePair(text, index)
+        && (index == 0 || !char.IsSurrogatePair(text, index - 1));
 
     private static string NormalizeDirectory(string path) =>
         Path.GetFullPath(path).TrimEnd(
@@ -414,9 +448,11 @@ public sealed partial class OutputCache
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
     private static partial Regex SafeSuffix();
 
+    // Version 0.2.5 and earlier used the cache ID instead of a tag.
     [GeneratedRegex(
         "^.{1,64}\\.[a-z0-9]+(?:-[a-z0-9]+)*\\.s2p-"
-            + "(?<cache>[0-9a-f]{32})-[0-9a-f]{8}\\.mp4$",
+            + "(?:[0-9a-f]{8}-(?<tag>[0-9a-f]{16})"
+            + "|(?<cache>[0-9a-f]{32})-[0-9a-f]{8})\\.mp4$",
         RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedFileName();
 

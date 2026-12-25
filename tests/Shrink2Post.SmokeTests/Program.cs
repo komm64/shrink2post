@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Shrink2Post.Core;
 
 VideoPreset discord = GetPreset(VideoPreset.DiscordId, hasXPremium: false);
@@ -410,6 +412,9 @@ static void RequireThrows(Action action, string message)
     throw new InvalidOperationException(message);
 }
 
+static IEnumerable<string> HexParts(string text) =>
+    Regex.Matches(text, "(?=([0-9a-f]{16}))").Select(match => match.Groups[1].Value);
+
 static void TestOutputCacheSafety()
 {
     string testAnchor = Path.Combine(
@@ -465,11 +470,88 @@ static void TestOutputCacheSafety()
         Directory.Delete(foreignDirectory);
         cache.Clear();
 
+        // #18: names must not link the videos pasted from one installation.
+        string markerPath = Path.Combine(cache.RootPath, OutputCache.MarkerFileName);
+        string cacheId = File.ReadAllText(markerPath).Split("id=")[1].Trim();
+        string first = cache.CreateOutputPath("clip.mp4", "discord");
+        string second = cache.CreateOutputPath("clip.mp4", "discord");
+        string firstName = Path.GetFileName(first);
+        Require(
+            cacheId.Length == 32
+            && !firstName.Contains(cacheId, StringComparison.Ordinal),
+            "A generated name must not contain the cache ID.");
+        Require(
+            HexParts(firstName).Any()
+            && !HexParts(firstName).Intersect(HexParts(Path.GetFileName(second))).Any(),
+            "Two outputs of one input must not share an ID.");
+
+        // The first name ends in half an emoji if it is cut at 64 characters.
+        string longName = new('a', 63);
+        string emoji = cache.CreateOutputPath(longName + "\U0001F600.mp4", "discord");
+        string unpaired = cache.CreateOutputPath("a\uD83Db\uDE00.mp4", "discord");
+        Require(
+            Path.GetFileName(emoji).StartsWith(
+                longName + ".discord.s2p-",
+                StringComparison.Ordinal)
+            && Path.GetFileName(unpaired).StartsWith(
+                "a_b_.discord.s2p-",
+                StringComparison.Ordinal),
+            "A generated name must not contain half of a surrogate pair.");
+        string wholeEmoji = cache.CreateOutputPath(
+            longName[1..] + "\U0001F600b.mp4",
+            "discord");
+        Require(
+            Path.GetFileName(wholeEmoji).StartsWith(
+                longName[1..] + "\U0001F600.discord.s2p-",
+                StringComparison.Ordinal),
+            "An emoji that fits must stay in the generated name.");
+
+        string[] ownFiles =
+        [
+            first,
+            second,
+            emoji,
+            unpaired,
+            wholeEmoji,
+            cache.CreateOutputPath("a.discord.s2p-1.mp4", "discord"),
+            cache.CreateOutputPath(firstName, "discord-10mb"),
+            Path.Combine(cache.RootPath, $"old.discord.s2p-{cacheId}-0123abcd.mp4"),
+        ];
+        foreach (string file in ownFiles)
+        {
+            Require(
+                !Path.GetFileName(file).EnumerateRunes().Contains(Rune.ReplacementChar),
+                "A generated name must be valid Unicode.");
+            File.WriteAllText(file, "generated");
+        }
+
+        char wrongDigit = firstName[^5] == '0' ? '1' : '0';
+        foreach (string foreignName in new[]
+                 {
+                     $"{firstName[..^5]}{wrongDigit}.mp4",
+                     $"other{firstName}",
+                     $"old.discord.s2p-{Guid.NewGuid():N}-0123abcd.mp4",
+                 })
+        {
+            string foreignVideo = Path.Combine(cache.RootPath, foreignName);
+            File.WriteAllText(foreignVideo, "foreign");
+            RequireThrows(
+                () => cache.Clear(),
+                "A video that this cache did not make must stop cache clearing.");
+            Require(
+                File.Exists(foreignVideo) && ownFiles.All(File.Exists),
+                "No file may be deleted when the cache contains a foreign video.");
+            File.Delete(foreignVideo);
+        }
+
+        Require(
+            cache.Clear().FileCount == ownFiles.Length && !ownFiles.Any(File.Exists),
+            "Cache clearing must delete its videos with new and old names.");
+
         string markerProtected = cache.CreateOutputPath(
             @"C:\input\marker-protected.mp4",
             "discord");
         File.WriteAllText(markerProtected, "generated");
-        string markerPath = Path.Combine(cache.RootPath, OutputCache.MarkerFileName);
         File.SetAttributes(markerPath, FileAttributes.Normal);
         File.WriteAllText(markerPath, "not owned");
         RequireThrows(
