@@ -9,10 +9,9 @@ This program will not transfer any information to other networked systems unless
 Shrink2Post processes input videos locally with FFmpeg. It does not upload
 videos, filenames, file paths, clipboard contents, settings, or usage data.
 Shrink2Post has no telemetry, analytics, advertising, account system, or
-continuously resident process. In a minimal Linux session without a system
-clipboard manager, a completed quick-action process stays hidden only while it
-owns the copied file selection. It exits when another application replaces the
-clipboard contents or the session ends.
+continuously resident process. On Linux, a completed quick-action process stays
+hidden only to keep the copied file available for pasting. It exits when
+something else is copied or the session ends.
 
 Converted videos are stored in Shrink2Post's dedicated platform application-data
 cache so clipboard paste continues to work after the conversion window closes.

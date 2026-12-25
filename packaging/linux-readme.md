@@ -83,10 +83,9 @@ application closes.
 
 File clipboard support depends on the desktop environment. X11 and XWayland are
 the default backend; native Wayland support in Avalonia 12.1 remains
-experimental. In a minimal X11 session without a `CLIPBOARD_MANAGER` owner,
-Shrink2Post hides its quick-processing window after copying and keeps the
-lightweight process alive only while it owns the clipboard. It exits when
-another application replaces the clipboard contents or the session ends. If
-clipboard ownership cannot be observed through X11 (for example a native
-Wayland backend or a system without `libX11`), the hidden process keeps the
-copied file available for up to 10 minutes and then exits.
+experimental. After a quick action, Shrink2Post hides its window and the hidden
+process keeps the copied file available for pasting. It exits when something
+else is copied or the session ends. If clipboard ownership cannot be observed
+through X11 (for example a native Wayland backend or a system without `libX11`),
+the hidden process keeps the copied file available for up to 10 minutes and then
+exits.

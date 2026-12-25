@@ -17,8 +17,6 @@ internal sealed class AvaloniaFileClipboard : IFileClipboard
     private IntPtr _clipboardOwner;
     private bool _ownershipUnobservable;
 
-    public bool CanPersistAfterExit { get; private set; } = true;
-
     public AvaloniaFileClipboard(TopLevel topLevel)
     {
         ArgumentNullException.ThrowIfNull(topLevel);
@@ -50,16 +48,13 @@ internal sealed class AvaloniaFileClipboard : IFileClipboard
         await clipboard.FlushAsync();
         if (!OperatingSystem.IsLinux())
         {
-            CanPersistAfterExit = true;
             _clipboardOwner = IntPtr.Zero;
             _ownershipUnobservable = false;
             return;
         }
 
-        CanPersistAfterExit = LinuxClipboardManagerIsAvailable();
         _clipboardOwner = GetSelectionOwner("CLIPBOARD");
-        _ownershipUnobservable = !CanPersistAfterExit
-            && _clipboardOwner == IntPtr.Zero;
+        _ownershipUnobservable = _clipboardOwner == IntPtr.Zero;
     }
 
     public async Task WaitForOwnershipLostAsync(
@@ -76,11 +71,6 @@ internal sealed class AvaloniaFileClipboard : IFileClipboard
         {
             await Task.Delay(500, cancellationToken);
         }
-    }
-
-    private static bool LinuxClipboardManagerIsAvailable()
-    {
-        return GetSelectionOwner("CLIPBOARD_MANAGER") != IntPtr.Zero;
     }
 
     private static IntPtr GetSelectionOwner(string selectionName)

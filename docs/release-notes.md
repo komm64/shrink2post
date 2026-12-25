@@ -15,6 +15,8 @@ to download.
 - Location, title, other tags and chapters are removed from every pasted video
 - Windows and Linux use .NET 10, which gets fixes until November 2028. Support
   for .NET 9 ended in November 2026
+- Linux: with sway or Weston, the copied file can now be pasted until something
+  else is copied. Before, it was lost about a second after processing
 
 Shrink2Post no longer uses a .NET 9 Desktop Runtime installed by an earlier
 Setup. If no other app needs it, you can remove it from Installed apps.
@@ -23,8 +25,6 @@ Setup. If no other app needs it, you can remove it from Installed apps.
 
 - On Windows 11 the submenu is under **Show more options** unless Developer Mode
   is on
-- On Linux with sway or Weston, the copied file is lost about a second after
-  processing
 
 ## Code signing policy
 
