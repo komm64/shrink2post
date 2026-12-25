@@ -287,8 +287,36 @@ Require(
     && copyArguments.TakeLast(outputArguments.Count).SequenceEqual(outputArguments),
     "A compatible video must be copied without re-encoding or metadata.");
 Require(
-    HasOption(copyArguments, "-bsf:v", "filter_units=remove_types=6"),
-    "A copy must drop H.264 SEI, which can hold the location.");
+    !copyArguments.Contains("-bsf:v"),
+    "A copy must keep the stream as it is, with captions and recovery points.");
+
+// #18: a copy keeps H.264 user data, so private data must be found before.
+string timing = SeiMessage(1, "\u0012\u0034");
+string escapedTiming = SeiMessage(1, "\0\0\u0001")
+    .Replace("\0\0\u0001", "\0\0\u0003\u0001", StringComparison.Ordinal);
+string x264Settings = SeiMessage(
+    5,
+    Encoding.Latin1.GetString(Convert.FromHexString("dc45e9bde6d948b7962cd820d923eeef"))
+        + new string('x', 600));
+// Reads as harmless messages if the parser is a few bytes off.
+string privateData = SeiMessage(5, new string('\u0001', 19));
+foreach ((string name, string stream, bool expected) in new[]
+         {
+             ("no SEI", string.Empty, false),
+             ("timing", SeiUnit(timing) + "\0" + SeiUnit(timing), false),
+             ("x264 settings", SeiUnit(x264Settings), false),
+             ("private data", SeiUnit(privateData), true),
+             ("private data in a second message", SeiUnit(x264Settings, privateData), true),
+             ("private data in a later unit", SeiUnit(timing) + SeiUnit(privateData), true),
+             ("private data after an escaped byte", SeiUnit(escapedTiming, privateData), true),
+             ("x264 settings after an escaped byte", SeiUnit(escapedTiming, x264Settings), false),
+             ("a size beyond the end", SeiUnit("\u0001\u0009\u0012"), true),
+         })
+{
+    Require(
+        H264UserData.IsPresent(stream) == expected,
+        $"H.264 user data must be {(expected ? "found" : "ignored")}: {name}.");
+}
 
 var updateCheckTime = new DateTimeOffset(2026, 7, 25, 0, 0, 0, TimeSpan.Zero);
 Require(
@@ -389,6 +417,16 @@ static bool HasOption(List<string> arguments, string option, string value)
     int index = arguments.IndexOf(option);
     return index >= 0 && arguments[index + 1] == value;
 }
+
+// SEI as Latin-1 text: one character per byte.
+static string SeiMessage(int type, string payload) =>
+    (char)type
+    + new string('\u00FF', payload.Length / 255)
+    + (char)(payload.Length % 255)
+    + payload;
+
+static string SeiUnit(params string[] messages) =>
+    "\0\0\u0001\u0006" + string.Concat(messages) + "\u0080";
 
 static void Require(bool condition, string message)
 {

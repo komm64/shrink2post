@@ -47,10 +47,11 @@ media_info()
     ffprobe -v error -show_format -show_streams -show_chapters "$1"
 }
 
-# Hashes the decoded picture and sound: the packets differ without the SEI.
+# Hashes the packets, so equal hashes also mean equal captions, picture timing
+# and recovery points.
 stream_hashes()
 {
-    ffmpeg -v error -i "$1" -map 0:v -map 0:a -f streamhash -hash md5 -
+    ffmpeg -v error -i "$1" -map 0:v -map 0:a -c copy -f streamhash -hash md5 -
 }
 
 # usage: check_conversion <preset> <video>
@@ -131,33 +132,38 @@ make_clip testsrc=size=640x360:rate=30 "$work_root/small.mov" \
     -c:v libx264 -pix_fmt yuv420p -c:a aac
 check_conversion discord-10mb "$work_root/small.mov"
 
-# #18: the MP4 needs no conversion and the MOV does. Neither output may keep the
-# source's metadata, nor the location that some cameras write into the H.264 SEI.
+# #18: plain.mp4 can be copied. The MOV needs conversion, and so does the MP4 with
+# a location in the H.264 SEI, where some cameras write it. No output may keep the
+# source's metadata. Open GOPs can only be seeked with the recovery points.
 location=+12.3456-065.4321/
 sei_location=LAT12.3456LON-65.4321
 sei_uuid=086f3693-b7b3-4f2c-9653-21492feee5b8
 printf '%s\n' ';FFMETADATA1' '[CHAPTER]' TIMEBASE=1/1000 START=0 END=1000 \
     'title=Secret chapter' >"$work_root/chapters.txt"
-for extension in mp4 mov; do
-    plain="$work_root/plain.$extension"
-    tagged="$work_root/tagged.$extension"
+for source in plain.mp4 plain.mov sei.mp4; do
+    plain="$work_root/$source"
+    tagged="$work_root/tagged-$source"
+    stream_filter=null
+    [ "$source" != sei.mp4 ] ||
+        stream_filter="h264_metadata=sei_user_data=$sei_uuid+$sei_location"
     make_clip testsrc2=size=640x360:rate=30 "$plain" \
-        -c:v libx264 -pix_fmt yuv420p -c:a aac
+        -c:v libx264 -x264-params open-gop=1:keyint=15:bframes=3 \
+        -pix_fmt yuv420p -c:a aac
     ffmpeg -v error -display_rotation 90 -i "$plain" \
         -i "$work_root/chapters.txt" -map 0 -map_chapters 1 -c copy \
         -metadata location="$location" -metadata title="Secret title" \
         -metadata comment="Secret comment" \
-        -bsf:v "h264_metadata=sei_user_data=$sei_uuid+$sei_location" "$tagged"
+        -bsf:v "$stream_filter" "$tagged"
     info=$(media_info "$tagged")
     for value in "$location" "Secret title" "Secret comment" "Secret chapter" \
         rotation=; do
         case $info in
             *"$value"*) ;;
-            *) fail "the tagged $extension source has no $value" ;;
+            *) fail "$tagged has no $value" ;;
         esac
     done
-    grep -aqF -e "$sei_location" "$tagged" ||
-        fail "the tagged $extension source has no location in its H.264 stream"
+    [ "$source" != sei.mp4 ] || grep -aqF -e "$sei_location" "$tagged" ||
+        fail "$tagged has no location in its H.264 stream"
 
     check_conversion discord-10mb "$tagged"
     info=$(media_info "$output")
@@ -169,7 +175,7 @@ for extension in mp4 mov; do
         fail "$name: the output file contains the location"
     fi
 
-    if [ "$extension" = mp4 ]; then
+    if [ "$source" = plain.mp4 ]; then
         [ "$output" != "$tagged" ] || fail "$name: the source file was copied"
         [ "$(stream_hashes "$output")" = "$(stream_hashes "$tagged")" ] ||
             fail "$name: the picture or sound changed"

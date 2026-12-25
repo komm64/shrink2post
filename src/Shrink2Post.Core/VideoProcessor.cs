@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Shrink2Post.Core;
 
@@ -102,8 +103,8 @@ public sealed class VideoProcessor
         }
     }
 
-    // Returns false when the copy fails or misses the preset's limits and the
-    // video must be encoded instead.
+    // Returns false when the video must be encoded instead: it holds private
+    // user data, or the copy fails or misses the preset's limits.
     private async Task<bool> TryCopyStreamsAsync(
         FfmpegTools tools,
         string inputPath,
@@ -115,6 +116,18 @@ public sealed class VideoProcessor
             "Already within the size and format limits; removing metadata…");
         try
         {
+            // Some cameras write the location into the H.264 stream. Encoding
+            // drops it; a copy would keep it.
+            string sei = await ProcessRunner.RunAsync(
+                tools.FfmpegPath,
+                SeiArguments(inputPath),
+                cancellationToken,
+                Encoding.Latin1);
+            if (H264UserData.IsPresent(sei))
+            {
+                return false;
+            }
+
             await ProcessRunner.RunAsync(
                 tools.FfmpegPath,
                 CopyArguments(inputPath, outputPath),
@@ -480,9 +493,22 @@ public sealed class VideoProcessor
         "-map", "0:v:0",
         "-map", "0:a:0?",
         "-c", "copy",
-        // Drop H.264 SEI (type 6): some cameras write the location there.
-        "-bsf:v", "filter_units=remove_types=6",
         .. OutputArguments(outputPath),
+    ];
+
+    // Writes only the SEI units (type 6). -xerror: a damaged packet must fail
+    // instead of being skipped.
+    internal static List<string> SeiArguments(string inputPath) =>
+    [
+        "-hide_banner",
+        "-loglevel", "error",
+        "-xerror",
+        "-i", inputPath,
+        "-map", "0:v:0",
+        "-c", "copy",
+        "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=6",
+        "-f", "h264",
+        "pipe:1",
     ];
 
     internal static List<string> OutputArguments(string outputPath) =>
