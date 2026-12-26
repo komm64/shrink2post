@@ -337,9 +337,10 @@ if ($checksumTargets.Count -gt 0) {
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
             "$($hash.ToLowerInvariant())  $($_.Name)"
         }
+    # LF only: "sha256sum -c" on Linux takes a CR as part of the file name.
     Set-Content -LiteralPath (
         Join-Path $releaseAssetsRoot 'SHA256SUMS.txt'
-    ) -Value $checksumLines -Encoding ascii
+    ) -Value (($checksumLines -join "`n") + "`n") -NoNewline -Encoding ascii
 }
 
 [pscustomobject]@{
