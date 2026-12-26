@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # Converts videos with a packaged Linux build on the current X display, then
 # checks that each result is on the clipboard and that the app exits afterwards.
-# Needs ffmpeg and xclip. Without a display: xvfb-run -a sh <this script> ...
+# Needs dbus-run-session, ffmpeg and xclip.
+# Without a display: xvfb-run -a sh <this script> ...
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -119,6 +120,21 @@ mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 make_clip testsrc2=size=1280x720:rate=60 "$work_root/clip.webm" \
     -c:v libvpx-vp9 -deadline realtime -b:v 2M -c:a libopus
 check_conversion x "$work_root/clip.webm"
+
+# #28: a desktop portal that never starts must not delay the copy. D-Bus waits
+# two minutes for it, longer than check_conversion does.
+mkdir -p "$XDG_DATA_HOME/dbus-1/services"
+cat >"$XDG_DATA_HOME/dbus-1/services/org.freedesktop.portal.Desktop.service" <<EOF
+[D-BUS Service]
+Name=org.freedesktop.portal.Desktop
+Exec=/bin/sleep 130
+EOF
+real_app=$app
+app="$work_root/app-with-stuck-portal"
+printf '%s\n' '#!/bin/sh' "exec dbus-run-session -- '$real_app' \"\$@\"" >"$app"
+chmod +x "$app"
+check_conversion x "$work_root/clip.webm"
+app=$real_app
 
 # #19: full-range video, as recorded by phones.
 make_clip testsrc2=size=1280x720:rate=30 "$work_root/full-range.mp4" \

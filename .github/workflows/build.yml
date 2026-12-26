@@ -38,7 +38,7 @@ jobs:
       - name: Convert a video with the packaged app
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -qq -y ffmpeg xclip xvfb >/dev/null
+          sudo apt-get install -qq -y dbus ffmpeg xclip xvfb >/dev/null
           xvfb-run -a sh ./tests/linux-convert-test.sh \
             "artifacts/linux-$BUILD_VERSION/Shrink2Post-$BUILD_VERSION-linux-x64.tar.gz"
       - name: Paste the copied file on sway
