@@ -65,6 +65,13 @@ jobs:
       - name: Build Windows installer
         shell: pwsh
         run: .\packaging\Build-Release.ps1 -Version $env:BUILD_VERSION
+      - name: Check the line endings of the checksum file
+        shell: pwsh
+        run: |
+          $sums = Get-Content -Raw "artifacts\release-$env:BUILD_VERSION\release-assets\SHA256SUMS.txt"
+          if ($sums -cnotmatch '\A([0-9a-f]{64}  [^\r\n]+\n)+\z') {
+            throw 'SHA256SUMS.txt is not a list of checksums with LF line endings.'
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: Shrink2Post-win-installer
