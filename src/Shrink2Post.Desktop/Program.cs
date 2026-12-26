@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Dialogs;
 using Shrink2Post.Core;
 using Shrink2Post.Desktop.Platform;
 
@@ -23,10 +24,19 @@ internal static class Program
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        AppBuilder builder = AppBuilder
             .Configure<DesktopApp>()
             .UsePlatformDetect();
+
+        // The app only needs the storage provider to put a file on the
+        // clipboard. The default one on Linux first waits for the desktop
+        // portal, up to two minutes if the portal cannot start.
+        return OperatingSystem.IsLinux()
+            ? builder.UseManagedSystemDialogs()
+            : builder;
+    }
 
     private static int RunDiagnostics()
     {
